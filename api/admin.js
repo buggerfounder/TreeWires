@@ -5,6 +5,7 @@ const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const PASS = process.env.ADMIN_PASSWORD;
 const NOTES = "admin:notes";
+const { findKey, INDEX } = require("./_codes");
 
 async function redis(cmd) {
   const r = await fetch(URL_, {
@@ -19,15 +20,15 @@ async function redis(cmd) {
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const idOf = (code) => sha(code).toString("hex").slice(0, 24);
 
+// код -> { key, name }; заодно переводит старые ключи "share:КОД" в новый вид
 async function allCodes() {
-  const set = new Set();
-  let cur = "0";
-  do {
-    const [next, keys] = await redis(["SCAN", cur, "MATCH", "share:*", "COUNT", 500]);
-    keys.forEach((k) => set.add(k.slice(6)));
-    cur = String(next);
-  } while (cur !== "0");
-  return [...set];
+  for (const c of await scan("share:")) if (c.length === 8) await findKey(redis, c);
+  const map = new Map();
+  for (const rest of await scan("Name: ")) {
+    const m = rest.match(/^(.*)\. Share: (\w{4})-(\w{4})$/);
+    if (m) map.set(m[2] + m[3], { key: "Name: " + rest, name: m[1] });
+  }
+  return map;
 }
 
 async function scan(prefix) {
@@ -103,14 +104,14 @@ async function accounts(body, res) {
 }
 
 async function list() {
-  const codes = await allCodes();
+  const all = await allCodes(), codes = [...all.keys()];
   const flat = (await redis(["HGETALL", NOTES])) || [];
   const notes = {};
   for (let i = 0; i < flat.length; i += 2) notes[flat[i]] = flat[i + 1];
   const items = [];
   for (let i = 0; i < codes.length; i += 10) {
     const part = codes.slice(i, i + 10);
-    const vals = await redis(["MGET", ...part.map((c) => "share:" + c)]);
+    const vals = await redis(["MGET", ...part.map((c) => all.get(c).key)]);
     part.forEach((c, k) => {
       if (!vals[k]) return;
       let at = 0, n = 0, title = "";
@@ -120,7 +121,7 @@ async function list() {
         at = v.at; n = g.nodes.length;
         title = String((g.nodes[0] && g.nodes[0].t) || "").slice(0, 60);
       } catch (e) {}
-      items.push({ id: idOf(c), at, n, title, note: notes[c] || "" });
+      items.push({ id: idOf(c), name: all.get(c).name, at, n, title, note: notes[c] || "" });
     });
   }
   return items.sort((a, b) => b.at - a.at);
@@ -148,13 +149,13 @@ module.exports = async (req, res) => {
     if (String(body.action).startsWith("u:")) return await accounts(body, res);
     if (body.action === "list") return res.status(200).json({ items: await list() });
 
-    const code = (await allCodes()).find((c) => idOf(c) === body.id);
+    const all = await allCodes(), code = [...all.keys()].find((c) => idOf(c) === body.id);
     if (!code) return res.status(404).json({ error: "Этого кода уже нет. Обновите список" });
 
     if (body.action === "reveal")
       return res.status(200).json({ code: code.slice(0, 4) + "-" + code.slice(4) });
     if (body.action === "preview") {
-      const v = await redis(["GET", "share:" + code]);
+      const v = await redis(["GET", all.get(code).key]);
       return res.status(200).json({ data: v ? JSON.parse(v).data : null });
     }
     if (body.action === "note") {
@@ -163,7 +164,8 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
     if (body.action === "delete") {
-      await redis(["DEL", "share:" + code]);
+      await redis(["DEL", all.get(code).key]);
+      await redis(["HDEL", INDEX, code]);
       await redis(["HDEL", NOTES, code]);
       return res.status(200).json({ ok: true });
     }
