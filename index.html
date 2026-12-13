@@ -114,7 +114,7 @@ body.ctrl .hit:hover+*{opacity:1}
 [data-dev=mobile] h1{font-size:17px}
 [data-dev=mobile] .btn{padding:6px 9px;font-size:13px}
 [data-dev=mobile] #prog{font-size:12px}
-[data-dev=mobile] header .zc:not(.ls){display:none}
+[data-dev=mobile] header .zc{display:none}
 [data-dev=mobile] .mbar{display:flex;gap:8px;justify-content:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));position:relative;z-index:3}
 .mbar .btn{flex:1;max-width:170px;padding:12px 8px;font-size:15px}
 [data-dev=mobile] .pt{width:26px;height:26px;margin:-13px 0 0 -13px}
@@ -174,6 +174,20 @@ body.ctrl .hit:hover+*{opacity:1}
 .sw button{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .sw button.on{border-color:var(--fg)}
 .sw input[type=color]{width:34px;height:30px;padding:0;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer}
+.st h4{margin:14px 0 8px;font-size:13px;color:var(--mut);font-weight:600}
+.st{max-height:90vh;overflow:auto;box-sizing:border-box}
+.st .sw button{width:36px;height:36px;border-color:var(--bd)}
+.st .sw button.on{border-color:var(--fg);box-shadow:0 0 0 2px #6ea0ff}
+.st .sw input[type=color]{width:42px;height:36px}
+.tg{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;cursor:pointer}
+.tg input{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;margin:0;border-radius:13px;background:var(--bd);position:relative;cursor:pointer;transition:background .2s}
+.tg input::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .2s}
+.tg input:checked{background:#4f7cff}
+.tg input:checked::after{transform:translateX(18px)}
+.seg{display:flex;gap:6px}
+.seg .btn{flex:1}
+body.nodots .wrap{background-image:none!important}
+body.noblobs .blob{display:none}
 </style>
 </head>
 <body>
@@ -184,8 +198,7 @@ body.ctrl .hit:hover+*{opacity:1}
 <div class="hint hm">Один палец — двигать поле · два — масштаб · коснитесь ветки — кнопки и точки · удерживайте — меню</div>
 <span id="prog"></span>
 <div class="zc"><button class="btn" id="zout" title="Отдалить">−</button><button class="btn" id="zl" title="Масштаб 100%">100%</button><button class="btn" id="zin" title="Приблизить">+</button><button class="btn" id="fit" title="Показать всё">Вписать</button></div>
-<div class="zc ls"><button class="btn" id="lsOld">Старые линии</button><button class="btn" id="lsNew">Новые линии</button></div>
-<button class="btn" id="dv" title="Определение устройства: авто / ПК / телефон">Авто</button>
+<button class="btn" id="cfg" title="Фон, линии, устройство">⚙ Настройки</button>
 <button class="btn" id="shr" title="Поделиться схемой по коду">Поделиться</button>
 <button class="btn" id="exp" title="Сохранить схему текстом">Экспорт</button>
 <button class="btn" id="imp" title="Загрузить схему">Импорт</button>
@@ -537,17 +550,66 @@ function autoDev(){var t=lastPT?lastPT==="touch":(matchMedia("(pointer:coarse)")
 function applyDev(){
   var manual=G.dev&&G.dev!=="auto";DEV=manual?G.dev:autoDev();
   document.documentElement.dataset.dev=DEV;
-  document.getElementById("dv").textContent=manual?(DEV==="mobile"?"Телефон":"ПК"):"Авто: "+(DEV==="mobile"?"телефон":"ПК");
+  var cur=manual?G.dev:"auto";
+  document.querySelectorAll("[data-d]").forEach(function(b){b.classList.toggle("on",b.dataset.d===cur)});
+  document.getElementById("dvNow").textContent=manual?"":"Сейчас определён "+(DEV==="mobile"?"телефон":"ПК");
 }
-document.getElementById("dv").onclick=function(){
-  G.dev=(!G.dev||G.dev==="auto")?"pc":G.dev==="pc"?"mobile":"auto";save();applyDev();
-  say("Режим: "+(G.dev==="auto"?"автоопределение":G.dev==="pc"?"ПК":"телефон"),1800);
-};
-addEventListener("resize",applyDev);
-function updLS(){document.getElementById("lsOld").classList.toggle("on",G.ls==="old");document.getElementById("lsNew").classList.toggle("on",G.ls!=="old")}
-function setLS(v){G.ls=v;queue.length=0;for(var k in links){links[k].sig=null;links[k].want=null;links[k].ek=null}save();render();updLS()}
-document.getElementById("lsOld").onclick=function(){setLS("old")};
-document.getElementById("lsNew").onclick=function(){setLS("new")};
+var BGS=[
+  {id:"",name:"Стандартный"},
+  {id:"#f4f5f7",name:"Светло-серый"},
+  {id:"#f6efe2",name:"Бумага"},
+  {id:"#e3f2ea",name:"Мята"},
+  {id:"#15171c",name:"Графит"},
+  {id:"#0b2233",name:"Тёмно-синий"},
+  {id:"#10231b",name:"Тёмный лес"}
+];
+var stEl=document.createElement("div");stEl.className="modal";
+stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><label class="tg">Цветные пятна<input type="checkbox" id="sBlobs"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><div class="mr"><button class="btn sok">Готово</button></div></div>';
+document.body.appendChild(stEl);
+var THEME0=document.documentElement.getAttribute("data-theme");
+function applyBg(){
+  var b=G.bg||{},root=document.documentElement,c=/^#[0-9a-f]{6}$/i.test(b.c||"")?b.c:"";
+  if(c){
+    root.style.setProperty("--bg1",c);root.style.setProperty("--bg2",c);
+    root.setAttribute("data-theme",ink(c)==="#fff"?"dark":"light");
+  }else{
+    root.style.removeProperty("--bg1");root.style.removeProperty("--bg2");
+    if(THEME0)root.setAttribute("data-theme",THEME0);else root.removeAttribute("data-theme");
+  }
+  document.body.classList.toggle("nodots",!!b.nodots);
+  document.body.classList.toggle("noblobs",!!b.noblobs);
+}
+function setBg(k,v){if(!G.bg)G.bg={};G.bg[k]=v;save();applyBg()}
+function renderBg(){
+  var sw=stEl.querySelector(".sw"),cur=(G.bg&&G.bg.c)||"";sw.innerHTML="";
+  BGS.forEach(function(x){
+    var b=document.createElement("button");b.title=x.name;b.setAttribute("aria-label",x.name);
+    b.style.background=x.id||"linear-gradient(135deg,#8aa8ff,#d59bff)";
+    if(cur===x.id)b.className="on";
+    b.onclick=function(){setBg("c",x.id);renderBg()};sw.appendChild(b);
+  });
+  var ci=document.createElement("input");ci.type="color";ci.title="Свой цвет";ci.value=cur||"#4f5d8a";
+  ci.oninput=function(){setBg("c",ci.value);sw.querySelectorAll("button").forEach(function(x){x.classList.remove("on")})};
+  sw.appendChild(ci);
+}
+function stq(s){return stEl.querySelector(s)}
+function openSettings(){
+  hideMenu();renderBg();applyDev();
+  stq("#sDots").checked=!(G.bg&&G.bg.nodots);
+  stq("#sBlobs").checked=!(G.bg&&G.bg.noblobs);
+  stq("#sLines").checked=G.ls!=="old";
+  stEl.classList.add("on");
+}
+function closeSettings(){stEl.classList.remove("on")}
+function setLS(v){G.ls=v;queue.length=0;for(var k in links){links[k].sig=null;links[k].want=null;links[k].ek=null}save();render()}
+document.getElementById("cfg").onclick=openSettings;
+stq(".sok").onclick=closeSettings;
+stq("#sDots").onchange=function(){setBg("nodots",!this.checked)};
+stq("#sBlobs").onchange=function(){setBg("noblobs",!this.checked)};
+stq("#sLines").onchange=function(){setLS(this.checked?"new":"old")};
+stEl.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){G.dev=b.dataset.d;save();applyDev()}});
+stEl.addEventListener("pointerdown",function(e){if(e.target===stEl)closeSettings()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSettings()});
 /* ---------- описание и вложения ---------- */
 var IDBP=null;
 function idb(){
@@ -1057,15 +1119,15 @@ try{if(window.claude&&claude.use)claude.use("db").then(function(d){DB=d}).catch(
 function copyBtn(){return{l:"Копировать",f:function(ta){ta.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}say(ok?"Скопировано":"Нажмите Ctrl+C",2000);return false}}}
 function genCode(){var al="ABCDEFGHJKMNPQRSTUVWXYZ23456789",a=new Uint8Array(8),s="";crypto.getRandomValues(a);for(var i=0;i<8;i++)s+=al[a[i]%al.length];return s.slice(0,4)+"-"+s.slice(4)}
 function plainCode(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"")}
-function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.code;delete c.shareKey;return JSON.stringify(c)}
+function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.bg;delete c.code;delete c.shareKey;return JSON.stringify(c)}
 function applySchema(g){
   if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
-  g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;
+  g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;
   if(connecting)endConnect();queue.length=0;
   for(var i in els)els[i].remove();
   for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
   els={};links={};G=g;uid=0;G.nodes.forEach(function(n){uid=Math.max(uid,n.id)});
-  save();applyCam();render();updLS();
+  save();applyCam();render();
 }
 function showCode(code){
   modal({title:"Код готов",text:"Отправьте код другому человеку. Он откроет эту же страницу, нажмёт «Поделиться» → «Ввести код». Копия сделана на сейчас: после правок нажмите «Обновить», код останется тем же.",ta:1,ro:1,value:code,btns:[copyBtn(),{l:"Закрыть",f:function(){}}]});
@@ -1142,7 +1204,7 @@ document.getElementById("imp").onclick=function(){
       try{
         var g=JSON.parse(ta.value);
         if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
-        g.cam=g.cam||{x:60,y:60,z:1};
+        g.cam=g.cam||{x:60,y:60,z:1};g.dev=G.dev;g.bg=G.bg;
         if(connecting)endConnect();
         for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
         els={};links={};G=g;uid=0;G.nodes.forEach(function(n){uid=Math.max(uid,n.id)});
@@ -1157,9 +1219,9 @@ document.getElementById("reset").onclick=function(){
 function doReset(){
   if(connecting)endConnect();
   for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
-  els={};links={};G=def();animCam();applyCam();save();render();
+  var dv=G.dev,bg=G.bg;els={};links={};G=def();G.dev=dv;G.bg=bg;animCam();applyCam();save();render();
 };
-applyCam();render();applyDev();updLS();
+applyBg();applyCam();render();applyDev();
 if(DEV==="mobile")say("Один палец — двигать · два — масштаб · коснитесь ветки — кнопки · удерживайте — меню",5000);
 </script>
 </body>
