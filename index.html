@@ -130,6 +130,23 @@ body.ctrl .hit:hover+*{opacity:1}
 .mb p{margin:0 0 12px;color:var(--mut);font-size:13px}
 .mb textarea{width:100%;height:180px;box-sizing:border-box;resize:vertical;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:10px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;margin-bottom:12px}
 .mr{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.tx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.tx .t{flex:none}
+.sub{display:none;margin-top:2px;font-size:.8em;line-height:1.25;color:var(--mut);overflow:hidden;white-space:normal;word-break:break-word;-webkit-box-orient:vertical;-webkit-line-clamp:var(--ln,2)}
+.nd.hd .sub{display:-webkit-box}
+.pn{position:fixed;z-index:30;top:64px;right:10px;bottom:10px;width:340px;display:none;flex-direction:column;padding:14px;background:var(--menu);border:1px solid var(--bd);border-radius:14px;backdrop-filter:blur(14px);box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:auto;box-sizing:border-box}
+.pn.on{display:flex;animation:slideIn .25s cubic-bezier(.2,1,.4,1)}
+@keyframes slideIn{from{opacity:0;transform:translateX(24px)}}
+.pn .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pn .ph h2{margin:0;font-size:16px}
+.pn label{display:block;margin-bottom:10px;color:var(--mut);font-size:12px}
+.pn label input,.pn label textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+.pn label textarea{resize:vertical;min-height:140px}
+.pn h3{font-size:13px;margin:6px 0 8px;color:var(--mut);font-weight:600}
+.pn .row{display:flex;gap:6px;flex-wrap:wrap}
+.pn .note{color:var(--mut);font-size:12px;margin:10px 0 0}
+@media (max-width:700px){.pn{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:16px 16px 0 0}}
+[data-dev=mobile] .pn{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:16px 16px 0 0}
 </style>
 </head>
 <body>
@@ -153,7 +170,9 @@ body.ctrl .hit:hover+*{opacity:1}
 <div class="toast" id="toast"></div>
 <script>
 var KEY="branches-v3",W=200,H=46,GX=90,GY=22,MINW=130,MINH=36,MINZ=0.005,MAXZ=12,uid=0;
-function nw(n){return n.w||W}function nh(n){return n.h||H}
+function nw(n){return n.w||W}
+function dLines(n){if(!n.d||!n.d.trim())return 0;var cpl=Math.max(8,Math.floor((nw(n)-40)/6.4)),len=Math.min(n.d.replace(/\s+/g," ").trim().length,90);return Math.max(1,Math.min(2,Math.ceil(len/cpl)))}
+function nh(n){if(n.h)return n.h;var l=dLines(n);return l?H+4+l*15:H}
 function def(){
   uid=0;var nodes=[],edges=[],leaf=0;
   function mk(t,kids,d,p){
@@ -508,8 +527,8 @@ function idb(){
 function fput(id,blob){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction("f","readwrite");t.objectStore("f").put(blob,id);t.oncomplete=res;t.onerror=function(){rej(t.error)}})})}
 function fget(id){return idb().then(function(db){return new Promise(function(res,rej){var q=db.transaction("f").objectStore("f").get(id);q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})})}
 function fdel(id){idb().then(function(db){db.transaction("f","readwrite").objectStore("f").delete(id)}).catch(function(){})}
-var dEl=document.createElement("div");dEl.className="modal";
-dEl.innerHTML='<div class="mb dd"><h3></h3><textarea class="dt" placeholder="Описание ветки: что здесь делается, заметки, условия…" spellcheck="false"></textarea><div class="al"></div><div class="lr"><input class="lu" placeholder="https://… ссылка на документ"><input class="ln" placeholder="Название (необязательно)"><button class="btn la">Добавить</button></div><div class="mr"><button class="btn bf">📎 Файл</button><button class="btn bl">🔗 Ссылка</button><button class="btn bc">Готово</button></div><input type="file" multiple hidden></div>';
+var dEl=document.createElement("div");dEl.className="pn";
+dEl.innerHTML='<div class="ph"><h2>Описание и файлы</h2><button class="btn pc" title="Закрыть">✕</button></div><label>Название<input class="ptl" spellcheck="false"></label><label>Описание<textarea class="dt" placeholder="Что здесь делается, заметки, условия…" spellcheck="false"></textarea></label><h3>Вложения</h3><div class="al"></div><div class="lr"><input class="lu" placeholder="https://… ссылка на документ"><input class="ln" placeholder="Название (необязательно)"><button class="btn la">Добавить</button></div><div class="row"><button class="btn bf">📎 Файл</button><button class="btn bl">🔗 Ссылка</button></div><p class="note">Файлы хранятся только в этом браузере и не попадают в экспорт и коды. Ссылки и описание передаются.</p><input type="file" multiple hidden>';
 document.body.appendChild(dEl);
 var dn=null,dTimer=null,dUrls=[];
 function dq(s){return dEl.querySelector(s)}
@@ -517,7 +536,7 @@ function fmtSize(b){return b>1048576?(b/1048576).toFixed(1)+" МБ":Math.max(1,M
 function newId(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36)}
 function openDetails(n){
   hideMenu();dn=n;if(!n.a)n.a=[];
-  dq("h3").textContent=n.t;dq(".dt").value=n.d||"";dq(".lr").classList.remove("on");
+  dq(".ptl").value=n.t||"";dq(".dt").value=n.d||"";dq(".lr").classList.remove("on");
   dEl.classList.add("on");renderAtt();
 }
 function closeDetails(){
@@ -553,7 +572,8 @@ function renderAtt(){
     box.appendChild(row);
   });
 }
-dq(".dt").oninput=function(){if(!dn)return;dn.d=this.value;clearTimeout(dTimer);dTimer=setTimeout(function(){save();render()},400)};
+dq(".dt").oninput=function(){if(!dn)return;dn.d=this.value;clearTimeout(dTimer);dTimer=setTimeout(function(){save();render()},300)};
+dq(".ptl").oninput=function(){if(!dn)return;dn.t=this.value||"Ветка";clearTimeout(dTimer);dTimer=setTimeout(function(){save();render()},300)};
 dq(".bf").onclick=function(){dq("input[type=file]").click()};
 dq("input[type=file]").onchange=async function(){
   var fs=Array.prototype.slice.call(this.files);this.value="";
@@ -575,8 +595,7 @@ dq(".la").onclick=function(){
   dn.a.push({id:newId(),k:"l",name:nm||u.replace(/^https?:\/\//i,"").slice(0,60),url:u});
   dq(".lu").value="";dq(".ln").value="";dq(".lr").classList.remove("on");save();renderAtt();render();
 };
-dq(".bc").onclick=closeDetails;
-dEl.addEventListener("pointerdown",function(e){if(e.target===dEl)closeDetails()});
+dq(".pc").onclick=closeDetails;
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&dn){closeDetails();return}
   if(e.code==="KeyD"&&hov&&!dn&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
@@ -675,13 +694,13 @@ function endMq(e){
 }
 document.addEventListener("keydown",function(e){
   var ae=document.activeElement;
-  if(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA")||document.querySelector(".modal.on"))return;
+  if(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT")||document.querySelector(".modal.on"))return;
   if((e.key==="Delete"||e.key==="Backspace")&&selIds().length){e.preventDefault();delSel()}
   if(e.key==="Escape"&&selIds().length){clearSel();render()}
 });
 document.addEventListener("keydown",function(e){
   var ae=document.activeElement;
-  if(e.code==="KeyC"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&hov&&!(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"))&&!document.querySelector(".modal.on")){hov.ac=!hov.ac;save();render()}
+  if(e.code==="KeyC"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&hov&&!(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT"))&&!document.querySelector(".modal.on")){hov.ac=!hov.ac;save();render()}
 });
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"){hideMenu();if(connecting)endConnect()}
@@ -727,12 +746,13 @@ wrap.addEventListener("pointerup",endPan);wrap.addEventListener("pointercancel",
 /* ---------- узлы ---------- */
 function mkEl(n){
   var el=document.createElement("div");el.className="nd";
-  el.innerHTML='<div class="in"><span class="t" contenteditable="false" spellcheck="false"></span><span class="acts"><button class="a ok" title="Сделано">✓</button><button class="a ad" title="Добавить">+</button><button class="a co" title="Свернуть">−</button><button class="a rm" title="Удалить">×</button></span></div><span class="rs" title="Размер"></span><span class="pt r" data-s="r"></span><span class="pt l" data-s="l"></span><span class="pt t" data-s="t"></span><span class="pt b" data-s="b"></span>';
+  el.innerHTML='<div class="in"><div class="tx"><span class="t" contenteditable="false" spellcheck="false"></span><span class="sub"></span></div><span class="acts"><button class="a ok" title="Сделано">✓</button><button class="a ad" title="Добавить">+</button><button class="a co" title="Свернуть">−</button><button class="a rm" title="Удалить">×</button></span></div><span class="rs" title="Размер"></span><span class="pt r" data-s="r"></span><span class="pt l" data-s="l"></span><span class="pt t" data-s="t"></span><span class="pt b" data-s="b"></span>';
   var t=el.querySelector(".t");
   t.onblur=function(){t.contentEditable="false";n.t=t.textContent.trim()||"Ветка";t.textContent=n.t;save()};
   t.onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();t.blur()}};
   function edit(){t.contentEditable="true";t.focus();getSelection().selectAllChildren(t)}
   el.addEventListener("mouseenter",function(){hov=n});el.addEventListener("mouseleave",function(){if(hov===n)hov=null});
+  el.addEventListener("dblclick",function(e){if(!e.target.closest(".a,.pt,.rs,.dsc"))openDetails(n)});
   el.querySelector(".ok").onclick=function(){toggleDone(n)};
   el.querySelector(".ad").onclick=function(){addChild(n)};
   el.querySelector(".co").onclick=function(){n.o=!n.o;save();render()};
@@ -786,6 +806,7 @@ function mkEl(n){
   });
   function up(){
     if(!down)return;down=false;
+    if(!moving&&dn&&mode==="mv"&&Date.now()-lpFired>1500)openDetails(n);
     if(moving){moving=false;dragging=false;el.classList.remove("drag");save();render()}
     else if(ptype==="touch"){if(Date.now()-lpFired<1500)return;if(onT&&mode==="mv"&&el.classList.contains("act"))edit();else{clearActs();el.classList.add("act")}}
     else if(onT&&mode==="mv")edit();
@@ -803,16 +824,19 @@ function render(focusId){
     var el=els[n.id]||(els[n.id]=mkEl(n));
     el.style.transform="translate("+n.x+"px,"+n.y+"px)";el.style.width=nw(n)+"px";el.style.height=nh(n)+"px";
     el.style.setProperty("--c",color(D[n.id]));
-    var fs=Math.max(8,15*Math.min(nw(n)/W,nh(n)/H));el.style.fontSize=fs.toFixed(1)+"px";
-    el.classList.toggle("tall",nh(n)>=fs*4.6);el.classList.toggle("ac",!!n.ac);
+    var fs=Math.max(8,15*Math.min(nw(n)/W,(n.h||H)/H));el.style.fontSize=fs.toFixed(1)+"px";
+    el.classList.toggle("tall",(n.h||H)>=fs*4.6);el.classList.toggle("ac",!!n.ac);
+    var sub=el.querySelector(".sub"),full=(n.d||"").replace(/\s+/g," ").trim(),sl=n.h?Math.floor((n.h-fs*1.4-14)/fs):dLines(n),cap=n.h?400:90;
+    el.classList.toggle("hd",!!full&&sl>=1);
+    if(full){sub.textContent=full.slice(0,cap)+(full.length>cap?"…":"");sub.style.setProperty("--ln",Math.max(1,sl))}
     el.classList.toggle("root",!hasParent(n.id));el.classList.toggle("sel",!!sel[n.id]);el.classList.toggle("src",connecting===n);el.classList.toggle("done",!!n.done);
     var ck=el.querySelector(".ck");
     if(n.done&&!ck){ck=document.createElement("span");ck.className="ck";ck.textContent="✓";el.querySelector(".in").appendChild(ck)}else if(!n.done&&ck)ck.remove();
     var t=el.querySelector(".t");if(document.activeElement!==t)t.textContent=n.t;
-    var has=!!(n.d||(n.a&&n.a.length)),dsc=el.querySelector(".dsc");
+    var has=!!(n.a&&n.a.length),dsc=el.querySelector(".dsc");
     if(has&&!dsc){dsc=document.createElement("span");dsc.className="dsc";dsc.onclick=function(ev){ev.stopPropagation();openDetails(n)};el.querySelector(".in").appendChild(dsc)}
     else if(!has&&dsc)dsc.remove();
-    if(dsc)dsc.textContent=(n.a&&n.a.length)?"📎"+n.a.length:"≡";
+    if(dsc)dsc.textContent="📎"+n.a.length;
     el.title=n.d?n.d.slice(0,300):"";
     var old=el.querySelector(".cnt");if(old)old.remove();
     var kc=kidsOf(n.id).length;
