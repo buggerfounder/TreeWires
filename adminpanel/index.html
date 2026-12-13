@@ -33,6 +33,9 @@ textarea{width:100%;min-height:90px;resize:vertical}
 .view.full{position:fixed;inset:0;z-index:10;background:Canvas}
 .view.full svg{height:100%;border:0;border-radius:0}
 .view.full .tools{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.tabs button[aria-selected=true]{border-color:var(--ac);background:var(--ac);color:Canvas}
+#users,#cvs{display:grid;gap:6px;align-content:start}#users{max-height:calc(100vh - 150px);overflow:auto}#cvs{max-height:220px;overflow:auto}
+#uside{display:grid;gap:10px}
 #msg,#err{color:var(--mut);min-height:20px;margin:0}
 @media (max-width:700px){main{grid-template-columns:1fr}#list{max-height:40vh}}
 </style>
@@ -45,9 +48,10 @@ textarea{width:100%;min-height:90px;resize:vertical}
   <p id="err" role="alert"></p>
 </form>
 <div id="app" hidden>
-  <header><h1>Коды полотен: <span id="count"></span></h1>
-    <div class="row"><button id="reload">Обновить список</button><button id="exit">Выйти</button></div></header>
-  <main>
+  <header><h1>Админ-панель</h1>
+    <div class="row"><span id="count"></span><button id="reload">Обновить список</button><button id="exit">Выйти</button></div></header>
+  <div class="row tabs" role="tablist" style="margin-bottom:12px"><button role="tab" id="tCodes" aria-selected="true">Коды</button><button role="tab" id="tUsers" aria-selected="false">Аккаунты</button></div>
+  <main id="codes">
     <div id="list"></div>
     <div id="side" class="box">
       <div class="row"><button id="show" disabled>Раскрыть выделенный код</button><button id="del" class="del" disabled>Удалить</button></div>
@@ -59,6 +63,14 @@ textarea{width:100%;min-height:90px;resize:vertical}
       <p id="msg" role="status">Выберите код в списке.</p>
     </div>
   </main>
+  <main id="accounts" hidden>
+    <div><input id="find" type="search" placeholder="Найти по логину" style="width:100%;margin-bottom:8px"><div id="users"></div></div>
+    <div id="uside" class="box">
+      <div class="row" id="uact"></div>
+      <div id="cvs"></div>
+      <p id="umsg" role="status">Выберите аккаунт в списке.</p>
+    </div>
+  </main>
 </div>
 <script>
 var $=function(id){return document.getElementById(id)},pass="",items=[],sel=null,codes={},view=null;
@@ -68,11 +80,11 @@ async function api(action,extra){
   if(!r.ok)throw new Error(j.error||"Ошибка "+r.status);
   return j;
 }
-function say(t){$("msg").textContent=t}
+function say(t){$("msg").textContent=t;$("umsg").textContent=t}
 function fail(e){say(e.message)}
 function enable(on){["show","del","note","save","full"].forEach(function(i){$(i).disabled=!on})}
 function render(){
-  $("count").textContent=items.length;
+  $("count").textContent="Кодов: "+items.length;
   $("list").textContent=items.length?"":"Пока никто не создавал кодов.";
   items.forEach(function(it){
     var b=document.createElement("button");b.className="it";b.setAttribute("aria-current",it.id===sel);
@@ -155,7 +167,62 @@ $("login").onsubmit=async function(e){
   try{await load();$("login").hidden=true;$("app").hidden=false;$("pass").value="";$("err").textContent=""}
   catch(x){$("err").textContent=x.message}
 };
-$("reload").onclick=function(){load().catch(fail)};
+$("reload").onclick=function(){($("accounts").hidden?load():loadUsers()).catch(fail)};
+
+/* вкладка «Аккаунты» */
+var users=[],user=null,cvs=[];
+function button(text,parent,fn,cls){
+  var b=document.createElement("button");b.textContent=text;b.className=cls||"";parent.appendChild(b);
+  b.onclick=function(){Promise.resolve(fn()).catch(fail)};return b;
+}
+function clearPreview(){setFull(false);$("pv").textContent="";view=null;$("full").disabled=true}
+async function tab(acc){
+  clearPreview();$("codes").hidden=acc;$("accounts").hidden=!acc;
+  $("tUsers").setAttribute("aria-selected",acc);$("tCodes").setAttribute("aria-selected",!acc);
+  if(acc){$("uside").insertBefore($("view"),$("umsg"));await loadUsers()}
+  else{$("side").insertBefore($("view"),$("note"));await load()}
+}
+$("tCodes").onclick=function(){tab(false).catch(fail)};
+$("tUsers").onclick=function(){tab(true).catch(fail)};
+async function loadUsers(){
+  users=(await api("u:list")).items;$("count").textContent="Аккаунтов: "+users.length;
+  var login=user&&user.login;user=users.filter(function(u){return u.login===login})[0]||null;
+  clearPreview();renderUsers();await loadCanvases();
+}
+function renderUsers(){
+  var q=$("find").value.trim().toLowerCase(),box=$("users");box.textContent=users.length?"":"Аккаунтов пока нет.";
+  users.filter(function(u){return u.login.indexOf(q)>=0}).forEach(function(u){
+    var b=button(u.login+", холстов: "+u.n+(u.del?" (удалён)":""),box,function(){user=u;clearPreview();renderUsers();return loadCanvases()},"it");
+    b.setAttribute("aria-current",!!user&&user.login===u.login);
+  });
+}
+$("find").oninput=renderUsers;
+async function act(action,extra,done){
+  await api(action,Object.assign({login:user.login},extra));await loadUsers();say(done);
+}
+async function loadCanvases(){
+  var u=user,a=$("uact"),box=$("cvs");a.textContent="";box.textContent="";
+  if(!u){say("Выберите аккаунт в списке.");return}
+  if(u.del){
+    button("Восстановить аккаунт",a,function(){return act("u:restore",{},"Аккаунт восстановлен.")});
+    button("Удалить навсегда",a,function(){if(confirm("Навсегда стереть «"+u.login+"» и все его холсты? Вернуть будет нельзя."))return act("u:purge",{},"Аккаунт стёрт.")},"del");
+  }else button("Удалить аккаунт",a,function(){if(confirm("Удалить «"+u.login+"»? Вход будет закрыт, данные можно восстановить."))return act("u:delete",{},"Аккаунт удалён.")},"del");
+  button("Сменить пароль",a,function(){var p=prompt("Новый пароль для «"+u.login+"» (от 8 символов)");if(p)return act("u:password",{newPassword:p},"Пароль изменён.")});
+  var list=(await api("u:canvases",{login:u.login})).items;if(user!==u)return;
+  say("Нажмите на холст, чтобы посмотреть его.");
+  if(!list.length)box.textContent="Холстов нет.";
+  list.forEach(function(c){
+    var row=document.createElement("div");row.className="row";box.appendChild(row);
+    button(c.name+", веток: "+c.n+", "+new Date(c.at).toLocaleString("ru")+(c.del?" (удалён)":""),row,async function(){
+      clearPreview();var j=await api("u:preview",{login:u.login,id:c.id});if(user!==u)return;
+      draw(JSON.parse(j.data));$("full").disabled=false;
+    });
+    if(c.del){
+      button("Восстановить",row,function(){return act("u:crestore",{id:c.id},"Холст восстановлен.")});
+      button("Стереть",row,function(){if(confirm("Навсегда стереть холст?"))return act("u:cpurge",{id:c.id},"Холст стёрт.")},"del");
+    }else button("Удалить",row,function(){return act("u:cdelete",{id:c.id},"Холст удалён, его можно восстановить.")},"del");
+  });
+}
 $("exit").onclick=function(){location.reload()};
 $("show").onclick=async function(){
   var id=sel;
