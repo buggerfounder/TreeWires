@@ -101,7 +101,7 @@ function draw(g){
   });
   g.nodes.forEach(function(n){
     var w=n.w||200,h=n.h||46;
-    el("rect",{x:n.x,y:n.y,width:w,height:h,rx:12,fill:"Canvas",stroke:cats[n.ty]||"#5b8def","stroke-width":2},svg);
+    el("rect",{x:n.x,y:n.y,width:w,height:h,rx:n.sh==="rect"?2:n.sh==="circle"||n.sh==="pill"?h/2:12,fill:"Canvas",stroke:cats[n.ty]||"#5b8def","stroke-width":2},svg);
     var t=el("text",{x:n.x+w/2,y:n.y+h/2+5,"text-anchor":"middle",fill:"CanvasText","font-size":14},svg);
     var s=String(n.t||""),max=Math.floor(w/8);t.textContent=s.length>max?s.slice(0,max)+"…":s;
   });
