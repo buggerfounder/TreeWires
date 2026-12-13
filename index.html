@@ -588,6 +588,19 @@ function pump(){
   })();
 }
 function nearSide(n,p){var nx=(p.x-n.x)/nw(n)-.5,ny=(p.y-n.y)/nh(n)-.5;return Math.abs(nx)>Math.abs(ny)?(nx>0?"r":"l"):(ny>0?"b":"t")}
+/* перерисовывает одну связку по текущим данным e (для плавного перетаскивания конца) */
+function paintLink(L,e){
+  var a=byId(e[0]),b=byId(e[1]);if(!a||!b)return;
+  var sa=e[2]||"r",sb=e[3]||"l",p1=anchor(a,sa,e[6]),p2=anchor(b,sb,e[7]);
+  L.e=e;var d=edgePath(L,a,b,sa,sb,p1,p2);
+  L.v.setAttribute("d",d);L.h.setAttribute("d",d);
+  L.c0.setAttribute("cx",p1[0]+NRM[sa][0]*12);L.c0.setAttribute("cy",p1[1]+NRM[sa][1]*12);
+  L.c1.setAttribute("cx",p2[0]+NRM[sb][0]*24);L.c1.setAttribute("cy",p2[1]+NRM[sb][1]*24);
+  var nv=NRM[sb],qx=-nv[1],qy=nv[0];
+  L.ar.setAttribute("d","M"+p2[0]+","+p2[1]+" L"+(p2[0]+nv[0]*12+qx*6)+","+(p2[1]+nv[1]*12+qy*6)+" L"+(p2[0]+nv[0]*12-qx*6)+","+(p2[1]+nv[1]*12-qy*6)+" Z");
+  L.bp.textContent="";
+  if(L.tx){var mp=(G.ls==="old"||!L.pts)?[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2]:polyMid(L.pts);L.tx.setAttribute("x",mp[0]);L.tx.setAttribute("y",mp[1]+4)}
+}
 function makeHandles(L,e){
   [0,1].forEach(function(end){
     var c=L["c"+end]=document.createElementNS(NS,"circle");
@@ -595,19 +608,32 @@ function makeHandles(L,e){
     c.addEventListener("pointerdown",function(ev){
       if(ev.button!==0)return;ev.preventDefault();ev.stopPropagation();hideMenu();
       if(delMod(ev)){delEdge(e[0],e[1]);return}
-      var fn=byId(end===0?e[1]:e[0]),fs=end===0?(e[3]||"l"):(e[2]||"r"),ft=end===0?e[7]:e[6],t2=document.createElementNS(NS,"path");
-      t2.setAttribute("class","tmp");svg.appendChild(t2);c.setPointerCapture(ev.pointerId);
-      c.onpointermove=function(m){var p=stagePt(m);t2.setAttribute("d",curveS(anchor(fn,fs,ft),fs,[p.x,p.y],null))};
-      c.onpointerup=function(u){
-        c.onpointermove=c.onpointerup=null;t2.remove();
-        var el=document.elementFromPoint(u.clientX,u.clientY),nd=el&&el.closest(".nd"),tn=null;
+      var fn=byId(end===0?e[1]:e[0]),fs=end===0?(e[3]||"l"):(e[2]||"r"),ft=end===0?e[7]:e[6],t2=document.createElementNS(NS,"path"),orig=e.slice(),live=false,dup=false;
+      t2.setAttribute("class","tmp");svg.appendChild(t2);c.setPointerCapture(ev.pointerId);dragging=true;queue.length=0;
+      function restore(){for(var i=0;i<orig.length;i++)e[i]=orig[i];e.length=orig.length}
+      c.onpointermove=function(m){
+        var p=stagePt(m),el=document.elementFromPoint(m.clientX,m.clientY),nd=el&&el.closest(".nd"),tn=null,ok=false;
         for(var k in els)if(els[k]===nd)tn=byId(+k);
-        if(!tn||tn===fn)return;
-        var sp=spot(tn,el,stagePt(u)),s=sp.s;
-        var o0=end===0?tn.id:e[0],o1=end===1?tn.id:e[1];
-        if(G.edges.some(function(x){return x!==e&&x[0]===o0&&x[1]===o1})){say("Эти ветки уже соединены",1800);return}
-        delete e[5];if(end===0){e[0]=tn.id;e[2]=s;setT(e,6,sp.t)}else{e[1]=tn.id;e[3]=s;setT(e,7,sp.t)}
-        save();render();
+        dup=false;
+        if(tn&&tn!==fn){
+          var sp=spot(tn,el,p),o0=end===0?tn.id:e[0],o1=end===1?tn.id:e[1];
+          if(G.edges.some(function(x){return x!==e&&x[0]===o0&&x[1]===o1}))dup=true;
+          else{
+            delete e[5];
+            if(end===0){e[0]=tn.id;e[2]=sp.s;setT(e,6,sp.t)}else{e[1]=tn.id;e[3]=sp.s;setT(e,7,sp.t)}
+            ok=true;
+          }
+        }
+        if(ok){live=true;t2.removeAttribute("d");paintLink(L,e)}
+        else{
+          if(live){restore();live=false;paintLink(L,e)}
+          t2.setAttribute("d",curveS(anchor(fn,fs,ft),fs,[p.x,p.y],null));
+        }
+      };
+      c.onpointerup=c.onpointercancel=function(){
+        c.onpointermove=c.onpointerup=c.onpointercancel=null;t2.remove();dragging=false;
+        if(live)save();else if(dup)say("Эти ветки уже соединены",1800);
+        render();
       };
     });
   });
@@ -1120,7 +1146,7 @@ peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEdito
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
 var VERSION="0.8.0",YEAR="2026";
 var CHANGELOG=[
- {v:"0.8.0",d:"13.12.2026",i:["Готовую линию на ПК можно взять за любой отрезок и перетащить в сторону; Ctrl+ЛКМ по-прежнему удаляет, «Сбросить изгибы» возвращает автомаршрут","Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Конец готовой линии можно перетащить в любое место границы, в том числе на том же узле"]},
+ {v:"0.8.0",d:"13.12.2026",i:["Готовую линию на ПК можно взять за любой отрезок и перетащить в сторону; Ctrl+ЛКМ по-прежнему удаляет, «Сбросить изгибы» возвращает автомаршрут","Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Конец готовой линии можно плавно вести по краю узла вслед за курсором и оставить в любой точке, в том числе на том же узле"]},
  {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений, разработчики (с Discord) и раздел «Поддержка» в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
  {v:"0.6.0",d:"",i:["Метки на поле: видимые, с названием и цветом, перетаскиваются","Кнопка «Метки» в углу: список, переход к метке и удаление","ПКМ на пустом месте: «Новый узел» и «Новая метка»"]},
  {v:"0.5.0",d:"",i:["Описание узла видно на карточке, редактирование в боковой панели","Вложения: файлы и ссылки","Типы узлов с цветами, подписи на линиях"]},
