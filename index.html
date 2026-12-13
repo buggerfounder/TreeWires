@@ -201,6 +201,9 @@ h1{cursor:text}
 .st input.tx1,.tr input[type=text]{width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px}
 .tr{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .tr input[type=color]{flex:none;width:38px;height:36px;padding:0;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer}
+.acc .mb input,.acc .mb>.ab>button{display:block;width:100%;margin:6px 0}
+.acc input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:9px;padding:9px;box-sizing:border-box}
+.acc .mb{max-height:85vh;overflow:auto}.cv{display:flex;gap:6px;margin:6px 0}.cv button:first-child{flex:1;text-align:left}
 </style>
 </head>
 <body>
@@ -212,6 +215,7 @@ h1{cursor:text}
 <span id="prog"></span>
 <div class="zc"><button class="btn" id="zout" title="Отдалить">−</button><button class="btn" id="zl" title="Масштаб 100%">100%</button><button class="btn" id="zin" title="Приблизить">+</button><button class="btn" id="fit" title="Показать всё">Вписать</button></div>
 <button class="btn" id="cfg" title="Фон, линии, устройство">⚙ Настройки</button>
+<button class="btn" id="acc">Мои холсты</button>
 <button class="btn" id="shr" title="Поделиться схемой по коду">Поделиться</button>
 <button class="btn" id="exp" title="Сохранить схему текстом">Экспорт</button>
 <button class="btn" id="imp" title="Загрузить схему">Импорт</button>
@@ -223,6 +227,8 @@ h1{cursor:text}
 <div class="toast" id="toast"></div>
 <script>
 var KEY="branches-v3",W=200,H=46,GX=90,GY=22,MINW=130,MINH=36,MINZ=0.005,MAXZ=12,uid=0;
+var CTLDEF={wheel:"zoom",lmb:"pan",mod:"ctrl",keyDesc:"KeyD",keyCenter:"KeyC",keyDel:"Delete"},CTL=Object.assign({},CTLDEF);
+try{Object.assign(CTL,JSON.parse(localStorage.getItem("tw-ctl")))}catch(e){}
 function nw(n){return n.w||W}
 function dLines(n){if(!n.d||!n.d.trim())return 0;var cpl=Math.max(8,Math.floor((nw(n)-40)/6.4)),len=Math.min(n.d.replace(/\s+/g," ").trim().length,90);return Math.max(1,Math.min(2,Math.ceil(len/cpl)))}
 function nh(n){if(n.h)return n.h;var l=dLines(n);return l?H+4+l*15:H}
@@ -240,7 +246,7 @@ function def(){
 var G;
 try{var s=localStorage.getItem(KEY);G=s?JSON.parse(s):def();G.nodes.forEach(function(n){uid=Math.max(uid,n.id)})}catch(e){G=def()}
 if(!G.cam)G.cam={x:60,y:60,z:1};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}if(window.cloudTouch)cloudTouch()}
 var wrap=document.getElementById("wrap"),stage=document.getElementById("stage"),svg=document.getElementById("svg"),
     menuEl=document.getElementById("menu"),toast=document.getElementById("toast"),zl=document.getElementById("zl"),
     els={},links={},connecting=null,cside=null,cdrag=null,tmp=null,pan=null,NS="http://www.w3.org/2000/svg";
@@ -300,6 +306,7 @@ wrap.addEventListener("wheel",function(e){
   if(e.target.closest(".pl"))return;
   e.preventDefault();
   var dy=e.deltaMode===1?e.deltaY*30:e.deltaY;
+  if(CTL.wheel==="pan"&&!e.ctrlKey){var k=e.deltaMode===1?30:1;G.cam.x-=(e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX)*k;G.cam.y-=e.shiftKey&&!e.deltaX?0:dy;applyCam();save();return}
   setZoom(G.cam.z*Math.exp(-dy*.0015),e.clientX,e.clientY);
 },{passive:false});
 document.getElementById("zin").onclick=function(){setZoom(G.cam.z*1.25,undefined,undefined,true)};
@@ -517,7 +524,7 @@ function makeHandles(L,e){
     c.setAttribute("class","eh");c.setAttribute("r",6);
     c.addEventListener("pointerdown",function(ev){
       if(ev.button!==0)return;ev.preventDefault();ev.stopPropagation();hideMenu();
-      if(ev.ctrlKey||ev.metaKey){delEdge(e[0],e[1]);return}
+      if(delMod(ev)){delEdge(e[0],e[1]);return}
       var fn=byId(end===0?e[1]:e[0]),fs=end===0?(e[3]||"l"):(e[2]||"r"),t2=document.createElementNS(NS,"path");
       t2.setAttribute("class","tmp");svg.appendChild(t2);c.setPointerCapture(ev.pointerId);
       c.onpointermove=function(m){var p=stagePt(m);t2.setAttribute("d",curveS(anchor(fn,fs),fs,[p.x,p.y],null))};
@@ -732,7 +739,7 @@ var BGS=[
   {id:"#10231b",name:"Тёмный лес"}
 ];
 var stEl=document.createElement("div");stEl.className="modal";
-stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Заголовок</h4><input type="text" class="tx1" id="sTitle" maxlength="60" placeholder="Дерево веток" spellcheck="false"><label class="tg">Пояснение управления (F6)<input type="checkbox" id="sHint"></label><h4>Типы веток</h4><div id="sTypes"></div><div class="tr"><input type="text" id="sNewT" maxlength="40" placeholder="Новый тип, например «магия»" spellcheck="false"><button class="btn" id="sAddT">Добавить</button></div><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><div class="mr"><button class="btn sok">Готово</button></div></div>';
+stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Заголовок</h4><input type="text" class="tx1" id="sTitle" maxlength="60" placeholder="Дерево веток" spellcheck="false"><label class="tg">Пояснение управления (F6)<input type="checkbox" id="sHint"></label><h4>Типы веток</h4><div id="sTypes"></div><div class="tr"><input type="text" id="sNewT" maxlength="40" placeholder="Новый тип, например «магия»" spellcheck="false"><button class="btn" id="sAddT">Добавить</button></div><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><h4>Управление</h4><label class="tg">Колесо мыши<select class="btn" data-c="wheel"><option value="zoom">Масштаб</option><option value="pan">Прокрутка поля</option></select></label><label class="tg">ЛКМ по пустому полю<select class="btn" data-c="lmb"><option value="pan">Двигать поле</option><option value="select">Выделять рамкой</option></select></label><label class="tg">Удаление щелчком<select class="btn" data-c="mod"><option value="ctrl">Ctrl + ЛКМ</option><option value="alt">Alt + ЛКМ</option></select></label><label class="tg">Описание ветки<button type="button" class="btn" data-k="keyDesc"></button></label><label class="tg">Текст по центру<button type="button" class="btn" data-k="keyCenter"></button></label><label class="tg">Удалить выделенное<button type="button" class="btn" data-k="keyDel"></button></label><button class="btn" id="sCtlDef">Управление по умолчанию</button><div class="mr"><button class="btn sok">Готово</button></div></div>';
 document.body.appendChild(stEl);
 var THEME0=document.documentElement.getAttribute("data-theme");
 function applyBg(){
@@ -887,7 +894,7 @@ dq(".la").onclick=function(){
 dq(".pc").onclick=closeDetails;
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&dn){closeDetails();return}
-  if(e.code==="KeyD"&&hov&&!dn&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(e.code===CTL.keyDesc&&hov&&!dn&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     var ae=document.activeElement;
     if(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT"))return;
     if(document.querySelector(".modal.on"))return;
@@ -928,7 +935,7 @@ function mkPin(p){
   el.addEventListener("pointerdown",function(e){
     if(e.button!==0)return;
     e.stopPropagation();hideMenu();
-    if(e.ctrlKey||e.metaKey){e.preventDefault();delPin(p);return}
+    if(delMod(e)){e.preventDefault();delPin(p);return}
     down=true;moved=false;sx=e.clientX;sy=e.clientY;ox=p.x;oy=p.y;el.setPointerCapture(e.pointerId);
   });
   el.addEventListener("pointermove",function(e){
@@ -1104,37 +1111,39 @@ function endMq(e){
 document.addEventListener("keydown",function(e){
   var ae=document.activeElement;
   if(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT")||document.querySelector(".modal.on"))return;
-  if((e.key==="Delete"||e.key==="Backspace")&&selIds().length){e.preventDefault();delSel()}
+  if((e.code===CTL.keyDel||CTL.keyDel==="Delete"&&e.code==="Backspace")&&selIds().length){e.preventDefault();delSel()}
   if(e.key==="Escape"&&selIds().length){clearSel();render()}
 });
 document.addEventListener("keydown",function(e){
   var ae=document.activeElement;
-  if(e.code==="KeyC"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&hov&&!(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT"))&&!document.querySelector(".modal.on")){hov.ac=!hov.ac;save();render()}
+  if(e.code===CTL.keyCenter&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&hov&&!(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT"))&&!document.querySelector(".modal.on")){hov.ac=!hov.ac;save();render()}
 });
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"){hideMenu();if(connecting)endConnect()}
-  if(e.key==="Control"||e.key==="Meta")ctrl(true);
+  if(CTL.mod==="alt"?e.key==="Alt":e.key==="Control"||e.key==="Meta")ctrl(true);
 });
-document.addEventListener("keyup",function(e){if(e.key==="Control"||e.key==="Meta")ctrl(false)});
+document.addEventListener("keyup",function(e){if(e.key==="Control"||e.key==="Meta"||e.key==="Alt")ctrl(false)});
 addEventListener("blur",function(){ctrl(false)});
 wrap.addEventListener("contextmenu",function(e){
   e.preventDefault();if(connecting){endConnect();return}
-  if(mq||handledRC||e.target.closest(".pbtn,.pl"))return;
+  if(mq||handledRC||(pan&&pan.b===2)||e.target.closest(".pbtn,.pl"))return;
   canvasMenu(e);
 });
 wrap.addEventListener("pointerdown",function(e){
   var c=G.cam;
   if(e.button===1){e.preventDefault();hideMenu();pan={x:e.clientX,y:e.clientY,cx:c.x,cy:c.y,b:1,m:1};wrap.classList.add("pan");wrap.setPointerCapture(e.pointerId);return}
   if(e.target.closest(".nd")||e.target.closest(".eh")||e.target.closest(".pin")||e.target.closest(".pbtn,.pl"))return;
+  var swap=CTL.lmb==="select"&&e.pointerType==="mouse";
+  if(e.button===2&&swap){if(e.target.closest(".hit")||connecting)return;pan={x:e.clientX,y:e.clientY,cx:c.x,cy:c.y,b:2};wrap.setPointerCapture(e.pointerId);return}
   if(e.button===2){
     if(e.target.closest(".hit")||connecting)return;
     mq={x:e.clientX,y:e.clientY,moved:false,add:e.shiftKey,base:Object.assign({},sel)};
     wrap.setPointerCapture(e.pointerId);return;
   }
   if(e.button!==0)return;
-  if(e.target.closest(".hit")&&(e.ctrlKey||e.metaKey))return;
+  if(e.target.closest(".hit")&&delMod(e))return;
   if(connecting){endConnect();return}
-  if(selMode){mq={x:e.clientX,y:e.clientY,moved:false,add:true,sel:true,base:Object.assign({},sel)};wrap.setPointerCapture(e.pointerId);return}
+  if(selMode||swap){mq={x:e.clientX,y:e.clientY,moved:false,add:selMode||e.shiftKey,sel:true,base:Object.assign({},sel)};wrap.setPointerCapture(e.pointerId);return}
   pan={x:e.clientX,y:e.clientY,cx:c.x,cy:c.y,b:0};
   wrap.classList.add("pan");wrap.setPointerCapture(e.pointerId);
 });
@@ -1147,7 +1156,7 @@ wrap.addEventListener("pointermove",function(e){
   tmp.setAttribute("d",curveS(anchor(connecting,s),s,[p.x,p.y],null));
 });
 function endPan(e){
-  if(pan){var p=pan;pan=null;wrap.classList.remove("pan");save();if(!p.m&&p.b===0){clearActs();if(selIds().length){clearSel();render()}}}
+  if(pan){var p=pan;pan=null;wrap.classList.remove("pan");save();if(!p.m&&p.b===2&&e.type==="pointerup"){handledRC=true;setTimeout(function(){handledRC=false},80);canvasMenu(e)}if(!p.m&&p.b===0){clearActs();if(selIds().length){clearSel();render()}}}
   endMq(e);
 }
 wrap.addEventListener("pointerup",endPan);wrap.addEventListener("pointercancel",endPan);
@@ -1191,7 +1200,7 @@ function mkEl(n){
   var down=false,moving=false,onT=false,mode="mv",ptype="mouse",sx,sy,r0,group=[];
   el.addEventListener("pointerdown",function(e){
     if(e.button!==0)return;
-    if(e.ctrlKey||e.metaKey){e.preventDefault();e.stopPropagation();hideMenu();removeNode(n);return}
+    if(delMod(e)){e.preventDefault();e.stopPropagation();hideMenu();removeNode(n);return}
     var pt=e.target.closest(".pt");
     if(connecting){e.preventDefault();connectTo(n,pt?pt.dataset.s:nearSide(n,stagePt(e)));return}
     if(pt){e.preventDefault();e.stopPropagation();hideMenu();startConnect(n,pt.dataset.s,e);return}
@@ -1269,7 +1278,7 @@ function render(focusId){
       L={v:document.createElementNS(NS,"path"),h:document.createElementNS(NS,"path")};makeHandles(L,e);L.ar=document.createElementNS(NS,"path");
       L.v.setAttribute("class","link");L.h.setAttribute("class","hit");
       L.h.addEventListener("pointerdown",function(ev){
-        if(ev.button===0&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();ev.stopPropagation();delEdge(e[0],e[1])}
+        if(ev.button===0&&delMod(ev)){ev.preventDefault();ev.stopPropagation();delEdge(e[0],e[1])}
       });
       L.h.addEventListener("contextmenu",function(ev){
         ev.preventDefault();ev.stopPropagation();
@@ -1319,7 +1328,7 @@ try{if(window.claude&&claude.use)claude.use("db").then(function(d){DB=d}).catch(
 function copyBtn(){return{l:"Копировать",f:function(ta){ta.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}say(ok?"Скопировано":"Нажмите Ctrl+C",2000);return false}}}
 function genCode(){var al="ABCDEFGHJKMNPQRSTUVWXYZ23456789",a=new Uint8Array(8),s="";crypto.getRandomValues(a);for(var i=0;i<8;i++)s+=al[a[i]%al.length];return s.slice(0,4)+"-"+s.slice(4)}
 function plainCode(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"")}
-function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.bg;delete c.snap;delete c.nohint;delete c.code;delete c.shareKey;return JSON.stringify(c)}
+function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.bg;delete c.snap;delete c.nohint;delete c.code;delete c.shareKey;delete c.cloud;return JSON.stringify(c)}
 function applySchema(g){
   if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
   g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;g.nohint=G.nohint;
@@ -1421,6 +1430,103 @@ function doReset(){
   for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].bp.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
   var dv=G.dev,bg=G.bg,sn=G.snap,nh0=G.nohint;els={};links={};G=def();G.dev=dv;G.bg=bg;G.snap=sn;G.nohint=nh0;animCam();applyCam();save();render();
 };
+/* ---------- настройка управления ---------- */
+function setCtl(k,v){CTL[k]=v;try{localStorage.setItem("tw-ctl",JSON.stringify(CTL))}catch(e){}renderCtl()}
+function delMod(e){return CTL.mod==="alt"?e.altKey:e.ctrlKey||e.metaKey}
+var waitKey=null;
+function renderCtl(){
+  stEl.querySelectorAll("[data-c]").forEach(function(s){s.value=CTL[s.dataset.c]});
+  stEl.querySelectorAll("[data-k]").forEach(function(b){b.textContent=waitKey===b.dataset.k?"Нажмите клавишу…":CTL[b.dataset.k].replace(/^Key|^Digit/,"")});
+}
+stEl.querySelectorAll("[data-c]").forEach(function(s){s.onchange=function(){setCtl(s.dataset.c,s.value)}});
+stEl.querySelectorAll("[data-k]").forEach(function(b){b.onclick=function(){waitKey=b.dataset.k;renderCtl()}});
+stq("#sCtlDef").onclick=function(){CTL=Object.assign({},CTLDEF);setCtl("wheel","zoom")};
+document.addEventListener("keydown",function(e){
+  if(!waitKey)return;e.preventDefault();e.stopImmediatePropagation();
+  var k=waitKey;waitKey=null;
+  var busy=["keyDesc","keyCenter","keyDel"].some(function(x){return x!==k&&CTL[x]===e.code});
+  if(e.code==="Escape"){renderCtl()}
+  else if(busy||/^(Control|Shift|Alt|Meta|F6|Tab)/.test(e.code)){say("Эта клавиша занята",1800);renderCtl()}
+  else setCtl(k,e.code);
+},true);
+renderCtl();
+
+/* ---------- аккаунт и мои холсты ---------- */
+var ACC=null;try{ACC=JSON.parse(localStorage.getItem("tw-acc"))}catch(e){}
+var chain=Promise.resolve(),syncT=null;
+var accEl=document.createElement("div");accEl.className="modal acc";
+accEl.innerHTML='<div class="mb"><h3></h3><div class="ab"></div></div>';document.body.appendChild(accEl);
+function setAcc(a){ACC=a;try{a?localStorage.setItem("tw-acc",JSON.stringify(a)):localStorage.removeItem("tw-acc")}catch(e){}}
+async function acc(action,x){
+  var r=await fetch("/api/account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({action:action,token:ACC&&ACC.token},x))});
+  var j=await r.json().catch(function(){return{}});
+  if(!r.ok){if(r.status===401&&ACC&&action!=="login")setAcc(null);var er=new Error(j.error||"Ошибка "+r.status);er.status=r.status;throw er}
+  return j;
+}
+function payload(){var c=JSON.parse(snapOf());if(G.code){c.code=G.code;c.shareKey=G.shareKey}return JSON.stringify(c)}
+function mark(){var c=JSON.parse(payload());delete c.cam;var s=JSON.stringify(c),h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
+function mine(){return ACC&&G.cloud&&G.cloud.u===ACC.login}
+function cname(){return G.title||(G.nodes[0]&&G.nodes[0].t)||"Без названия"}
+/* сохранения идут по очереди; create=true заводит холст, если его ещё нет в аккаунте */
+function push(create){
+  return chain=chain.catch(function(){}).then(async function(){
+    if(!ACC||(!create&&!mine()))return;
+    var g=G,c=mine()?g.cloud:null,m=mark(),data=payload(),name=cname(),j;
+    if(c&&c.h===m)return;
+    try{j=await acc("save",{id:c&&c.id,base:c&&c.at,name:name,data:data})}
+    catch(e){
+      if(!c||(e.status!==409&&e.status!==404))throw e;
+      j=await acc("save",{name:name+" (копия)",data:data});say("Холст изменён в другом месте. Ваши правки сохранены копией",4500);
+    }
+    g.cloud={id:j.id,at:j.at,u:ACC.login,h:m};if(g===G)save();
+  });
+}
+function cloudTouch(){if(!mine())return;clearTimeout(syncT);syncT=setTimeout(function(){push().catch(function(e){say("Не сохранено в аккаунт: "+e.message,3500)})},3000)}
+function el_(tag,text,parent,cls){var e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e}
+function closeAcc(){accEl.classList.remove("on")}
+function guard(f){return async function(){try{await f()}catch(e){say(e.message,3500);if(!ACC)showAcc()}}}
+async function showAcc(){
+  var box=accEl.querySelector(".ab"),h=accEl.querySelector("h3");box.textContent="";accEl.classList.add("on");
+  if(!ACC){
+    h.textContent="Вход и регистрация";
+    var l=el_("input","",box),p=el_("input","",box);l.placeholder="Логин";l.autocomplete="username";p.placeholder="Пароль (от 8 символов)";p.type="password";
+    el_("p","Восстановления пароля пока нет, сохраните его.",box);
+    [["Войти","login"],["Зарегистрироваться","register"]].forEach(function(a){
+      el_("button",a[0],box,"btn").onclick=guard(async function(){setAcc(await acc(a[1],{login:l.value,password:p.value}));cloudTouch();await showAcc()});
+    });
+  }else{
+    h.textContent="Мои холсты: "+ACC.login;
+    var list=el_("div","Загружаю…",box);
+    el_("button",mine()?"Сохранить сейчас":"Сохранить текущий в аккаунт",box,"btn").onclick=guard(async function(){await push(true);say("Сохранено",1800);await showAcc()});
+    el_("button","Новый холст",box,"btn").onclick=guard(async function(){
+      await push(true);applySchema({nodes:[{id:1,t:"Новая ветка",x:200,y:150,o:false}],edges:[]});await push(true);closeAcc();
+    });
+    el_("button","Выйти",box,"btn").onclick=guard(async function(){await push();await acc("logout");setAcc(null);closeAcc()});
+    try{
+      var items=(await acc("list")).items;list.textContent=items.length?"":"Холстов пока нет.";
+      items.forEach(function(it){
+        var row=el_("div","",list,"cv"),cur=mine()&&G.cloud.id===it.id;
+        el_("button",(cur?"● ":"")+it.name+", веток: "+it.n+", "+new Date(it.at).toLocaleString("ru"),row,"btn").onclick=guard(async function(){
+          await push(true);
+          var j=await acc("open",{id:it.id}),g=JSON.parse(j.data),code=g.code,key=g.shareKey;delete g.cloud;
+          applySchema(g);if(code){G.code=code;G.shareKey=key}
+          G.cloud={id:it.id,at:j.at,u:ACC.login};G.cloud.h=mark();save();closeAcc();
+        });
+        el_("button","✕",row,"btn dn").onclick=guard(async function(){
+          if(!confirm("Удалить «"+it.name+"» из аккаунта?"))return;
+          await chain.catch(function(){});await acc("delete",{id:it.id});
+          if(G.cloud&&G.cloud.id===it.id){delete G.cloud;save()}await showAcc();
+        });
+      });
+    }catch(e){list.textContent=e.message;if(!ACC)await showAcc()}
+  }
+  el_("button","Закрыть",box,"btn").onclick=closeAcc;
+}
+document.getElementById("acc").onclick=showAcc;
+accEl.addEventListener("pointerdown",function(e){if(e.target===accEl)closeAcc()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAcc()});
+cloudTouch();
+
 applyBg();applyCam();render();applyDev();
 if(DEV==="mobile")say("Один палец — двигать · два — масштаб · коснитесь ветки — кнопки · удерживайте — меню",5000);
 </script>
