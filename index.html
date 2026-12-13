@@ -1,7 +1,16 @@
 <!DOCTYPE html>
 <html lang="ru">
+<!--
+  TreeWires — редактор деревьев и схем со связями.
+  Copyright 2026 buggerfounder (https://github.com/buggerfounder/TreeWires)
+  Licensed under the Apache License, Version 2.0 (см. файл LICENSE).
+  SPDX-License-Identifier: Apache-2.0
+  Создано с помощью Claude (Anthropic).
+-->
 <head>
 <meta charset="utf-8">
+<meta name="author" content="buggerfounder">
+<meta name="copyright" content="© 2026 buggerfounder, Apache-2.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Дерево веток</title>
 <style>
@@ -205,6 +214,18 @@ h1{cursor:text}
 .acc input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:9px;padding:9px;box-sizing:border-box}
 .acc .mb{max-height:85vh;overflow:auto}.cv{display:flex;gap:6px;margin:6px 0}.cv button:first-child{flex:1;text-align:left}
 .kg{margin:12px 0 2px;font-size:12px;color:var(--mut);font-weight:600}.kr{display:flex;align-items:center;gap:6px;padding:3px 0}.kr .kl{flex:1;min-width:0}.kr .kb{min-width:130px;font-variant-numeric:tabular-nums}.kr .kb.rec{border-color:#6ea0ff;background:rgba(110,140,255,.3);animation:kpulse 1s ease-in-out infinite}.kr .ib2{padding:5px 9px;min-width:0}.kr .ib2:disabled{opacity:.35;cursor:default;transform:none;box-shadow:none}@keyframes kpulse{50%{box-shadow:0 0 0 3px rgba(110,160,255,.45)}}
+.about{position:absolute;right:12px;bottom:12px;z-index:7;padding:6px 11px;font-size:12px;opacity:.8}
+.about:hover{opacity:1}
+.mb.ab{width:min(620px,94vw);max-height:86vh;overflow:auto}
+.ab h3 small{color:var(--mut);font-weight:400;font-size:13px;margin-left:6px}
+.ab .by{margin:0 0 4px;color:var(--fg);font-size:13px;line-height:1.6}
+.ab .by a{color:#6ea0ff}
+.ab h4{margin:16px 0 8px;font-size:14px}
+.ab .cl{margin-bottom:12px}
+.ab .ver{font-weight:700}
+.ab .dt2{color:var(--mut);font-size:12px;margin-left:6px}
+.ab ul{margin:4px 0 12px;padding-left:20px}
+.ab li{margin:3px 0;font-size:13px}
 </style>
 </head>
 <body>
@@ -222,7 +243,7 @@ h1{cursor:text}
 <button class="btn" id="imp" title="Загрузить схему">Импорт</button>
 <button class="btn" id="reset">Сбросить</button>
 </header>
-<div class="wrap" id="wrap"><div class="stage" id="stage"><svg id="svg"></svg></div><div class="marq" id="marq"></div><button class="btn pbtn" id="pb" title="Метки">📍 Метки <b id="pcnt">0</b></button><div class="pl" id="pl"></div></div>
+<div class="wrap" id="wrap"><div class="stage" id="stage"><svg id="svg"></svg></div><div class="marq" id="marq"></div><button class="btn pbtn" id="pb" title="Метки">📍 Метки <b id="pcnt">0</b></button><div class="pl" id="pl"></div><button class="btn about" id="ab" title="О проекте: автор, лицензия, список изменений">ⓘ v0.7.0</button></div>
 <div class="mbar"><button class="btn" id="mAdd">＋ Ветка</button><button class="btn" id="sm">▢ Выделение</button><button class="btn" id="mFit">⌖ Вписать</button></div>
 <div class="menu" id="menu"></div>
 <div class="toast" id="toast"></div>
@@ -804,7 +825,7 @@ function fput(id,blob){return idb().then(function(db){return new Promise(functio
 function fget(id){return idb().then(function(db){return new Promise(function(res,rej){var q=db.transaction("f").objectStore("f").get(id);q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})})}
 function fdel(id){idb().then(function(db){db.transaction("f","readwrite").objectStore("f").delete(id)}).catch(function(){})}
 var dEl=document.createElement("div");dEl.className="pn";
-dEl.innerHTML='<div class="ph"><h2>Описание и файлы</h2><button class="btn pc" title="Закрыть">✕</button></div><label>Название<input class="ptl" spellcheck="false"></label><label class="tyl">Тип<select class="pty"></select></label><label>Описание<textarea class="dt" placeholder="Что здесь делается, заметки, условия…" spellcheck="false"></textarea></label><h3>Вложения</h3><div class="al"></div><div class="lr"><input class="lu" placeholder="https://… ссылка на документ"><input class="ln" placeholder="Название (необязательно)"><button class="btn la">Добавить</button></div><div class="row"><button class="btn bf">📎 Файл</button><button class="btn bl">🔗 Ссылка</button></div><p class="note">Файлы хранятся только в этом браузере и не попадают в экспорт и коды. Ссылки и описание передаются.</p><h3>Связи</h3><div class="rel"></div><input type="file" multiple hidden>';
+dEl.innerHTML='<div class="ph"><h2>Описание и файлы</h2><button class="btn pc" title="Закрыть">✕</button></div><label>Название<input class="ptl" spellcheck="false"></label><label class="tyl">Тип<select class="pty"></select></label><label>Описание<textarea class="dt" placeholder="Что здесь делается, заметки, условия…" spellcheck="false"></textarea></label><h3>Вложения</h3><div class="al"></div><div class="lr"><input class="lu" placeholder="https://… ссылка на документ"><input class="ln" placeholder="Название (необязательно)"><button class="btn la">Добавить</button></div><div class="row"><button class="btn bf">📎 Файл</button><button class="btn bl">🔗 Ссылка</button></div><h3>Связи</h3><div class="rel"></div><input type="file" multiple hidden>';
 document.body.appendChild(dEl);
 var dn=null,dTimer=null,dUrls=[];
 function dq(s){return dEl.querySelector(s)}
@@ -1018,6 +1039,30 @@ peq(".pd").onclick=function(){if(peCur)delPin(peCur)};
 peq(".pok").onclick=closePinEditor;
 peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEditor()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
+var VERSION="0.7.0",YEAR="2026";
+var CHANGELOG=[
+ {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
+ {v:"0.6.0",d:"",i:["Метки на поле: видимые, с названием и цветом, перетаскиваются","Кнопка «Метки» в углу: список, переход к метке и удаление","ПКМ на пустом месте: «Новый узел» и «Новая метка»"]},
+ {v:"0.5.0",d:"",i:["Описание узла видно на карточке, редактирование в боковой панели","Вложения: файлы и ссылки","Типы узлов с цветами, подписи на линиях"]},
+ {v:"0.4.0",d:"",i:["Новые линии с обходом блоков и прямыми углами","Режим ПК и телефон с автоопределением","Коды «Поделиться», экспорт и импорт"]},
+ {v:"0.3.0",d:"",i:["Бесконечное поле, масштаб колесом без ограничений","Изменение размера узлов, Ctrl+ЛКМ — удалить","Точки соединения, перенос концов линий, стрелки","Выделение рамкой по ПКМ, перемещение узла вместе с потомками"]},
+ {v:"0.2.0",d:"",i:["Меню по ПКМ: добавить, соединить, развернуть стрелку","Отметка «сделано», выравнивание текста"]},
+ {v:"0.1.0",d:"",i:["Первая версия: дерево узлов с анимациями"]}
+];
+var abEl=document.createElement("div");abEl.className="modal";
+(function(){
+  var h='<div class="mb ab"><h3>TreeWires <small>v'+VERSION+'</small></h3>'
+   +'<p class="by">Автор: <b>buggerfounder</b> · <a href="https://github.com/buggerfounder/TreeWires" target="_blank" rel="noopener noreferrer">github.com/buggerfounder/TreeWires</a><br>© '+YEAR+' buggerfounder · лицензия <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License 2.0</a><br>Создано с помощью Claude (Anthropic).</p>'
+   +'<h4>Список изменений</h4><div class="cl">';
+  CHANGELOG.forEach(function(r){h+='<div><span class="ver">'+r.v+'</span>'+(r.d?' <span class="dt2">'+r.d+'</span>':'')+'<ul>'+r.i.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ul></div>'});
+  abEl.innerHTML=h+'</div><div class="mr"><button class="btn abx">Закрыть</button></div></div>';
+})();
+document.body.appendChild(abEl);
+function closeAbout(){abEl.classList.remove("on")}
+document.getElementById("ab").onclick=function(){abEl.classList.add("on")};
+abEl.querySelector(".abx").onclick=closeAbout;
+abEl.addEventListener("pointerdown",function(e){if(e.target===abEl)closeAbout()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAbout()});
 function clearActs(){document.querySelectorAll(".nd.act").forEach(function(x){x.classList.remove("act")})}
 document.addEventListener("gesturestart",function(e){e.preventDefault()});
 document.getElementById("mFit").onclick=fit;
@@ -1121,13 +1166,13 @@ document.addEventListener("keyup",function(e){if(e.key==="Control"||e.key==="Met
 addEventListener("blur",function(){ctrl(false)});
 wrap.addEventListener("contextmenu",function(e){
   e.preventDefault();if(connecting){endConnect();return}
-  if(mq||handledRC||(pan&&pan.b===2)||e.target.closest(".pbtn,.pl"))return;
+  if(mq||handledRC||(pan&&pan.b===2)||e.target.closest(".pbtn,.pl,.about"))return;
   canvasMenu(e);
 });
 wrap.addEventListener("pointerdown",function(e){
   var c=G.cam;
   if(e.button===1){e.preventDefault();hideMenu();pan={x:e.clientX,y:e.clientY,cx:c.x,cy:c.y,b:1,m:1};wrap.classList.add("pan");wrap.setPointerCapture(e.pointerId);return}
-  if(e.target.closest(".nd")||e.target.closest(".eh")||e.target.closest(".pin")||e.target.closest(".pbtn,.pl"))return;
+  if(e.target.closest(".nd")||e.target.closest(".eh")||e.target.closest(".pin")||e.target.closest(".pbtn,.pl,.about"))return;
   var swap=CTL.lmb==="select"&&e.pointerType==="mouse";
   if(e.button===2&&swap){if(e.target.closest(".hit")||connecting)return;pan={x:e.clientX,y:e.clientY,cx:c.x,cy:c.y,b:2};wrap.setPointerCapture(e.pointerId);return}
   if(e.button===2){
