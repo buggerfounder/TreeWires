@@ -1346,7 +1346,7 @@ async function pubApi(code){
   if(snap.length>400000){say("Схема слишком большая для кода. Используйте «Экспорт»",4500);return}
   say("Публикую…");
   try{
-    var r=await fetch("/api/share",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:code||undefined,key:code?G.shareKey:undefined,data:snap})});
+    var r=await fetch("/api/share",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:code||undefined,key:code?G.shareKey:undefined,data:snap,token:ACC&&ACC.token||undefined})});
     var j=await r.json();if(!r.ok)throw new Error(j.error||("ошибка "+r.status));
     G.code=j.code;if(j.key)G.shareKey=j.key;save();unsay();showCode(j.code);
   }catch(e){unsay();say("Не получилось: "+e.message,4500)}
