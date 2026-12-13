@@ -38,24 +38,29 @@ module.exports = async (req, res) => {
         const raw = await redis("GET", "user:" + login), u = raw && JSON.parse(raw);
         if (!u || hash(pass, u.salt) !== u.h) { await hit(fail, 900); return out(401, { error: "Неверный логин или пароль" }); }
       }
+      const rec = JSON.parse(await redis("GET", "user:" + login));
+      if (rec.del) return out(403, { error: "Аккаунт удалён администратором" });
       const token = crypto.randomBytes(32).toString("hex");
-      await redis("SET", "sess:" + sha(token), login, "EX", SESSION);
+      await redis("SET", "sess:" + sha(token), login + "|" + rec.salt, "EX", SESSION);
       return out(200, { token, login });
     }
 
     const sess = "sess:" + sha(String(b.token || ""));
-    const user = await redis("GET", sess);
-    if (!user) return out(401, { error: "Войдите заново" });
+    // сессия перестаёт действовать после смены пароля, удаления или пересоздания аккаунта
+    const [user, salt] = String((await redis("GET", sess)) || "").split("|");
+    const rec = user && JSON.parse((await redis("GET", "user:" + user)) || "null");
+    if (!rec || rec.del || rec.salt !== salt) return out(401, { error: "Войдите заново" });
     const meta = "cmeta:" + user, dataKey = (id) => "cdata:" + user + ":" + id;
 
     if (b.action === "logout") { await redis("DEL", sess); return out(200, {}); }
     if (b.action === "list") {
       const flat = await redis("HGETALL", meta), items = [];
-      for (let i = 0; i < flat.length; i += 2) items.push({ id: flat[i], ...JSON.parse(flat[i + 1]) });
+      for (let i = 0; i < flat.length; i += 2) { const m = JSON.parse(flat[i + 1]); if (!m.del) items.push({ id: flat[i], ...m }); }
       return out(200, { items: items.sort((x, y) => y.at - x.at) });
     }
     let id = String(b.id || "");
-    const old = id && (await redis("HGET", meta, id));
+    let old = id && (await redis("HGET", meta, id));
+    if (old && JSON.parse(old).del) old = null;
     if (b.action === "save") {
       if (typeof b.data !== "string" || b.data.length > MAX) return out(413, { error: "Холст слишком большой" });
       const g = JSON.parse(b.data);
@@ -63,7 +68,7 @@ module.exports = async (req, res) => {
       if (id) {
         if (!old || JSON.parse(old).at !== b.base) return out(409, { error: "Холст изменён в другом месте" });
       } else {
-        if ((await redis("HLEN", meta)) >= LIMIT) return out(400, { error: "Достигнут лимит: " + LIMIT + " холстов" });
+        if ((await redis("HVALS", meta)).filter((v) => !JSON.parse(v).del).length >= LIMIT) return out(400, { error: "Достигнут лимит: " + LIMIT + " холстов" });
         id = crypto.randomBytes(8).toString("hex");
       }
       const at = Date.now();
@@ -73,7 +78,7 @@ module.exports = async (req, res) => {
     }
     if (!old) return out(404, { error: "Холст не найден" });
     if (b.action === "open") return out(200, { data: await redis("GET", dataKey(id)), at: JSON.parse(old).at });
-    if (b.action === "delete") { await redis("HDEL", meta, id); await redis("DEL", dataKey(id)); return out(200, {}); }
+    if (b.action === "delete") { await redis("HSET", meta, id, JSON.stringify({ ...JSON.parse(old), del: Date.now() })); return out(200, {}); }
     return out(400, { error: "Неизвестное действие" });
   } catch (e) {
     return out(500, { error: "Ошибка сервера" });
