@@ -277,7 +277,7 @@ function def(){
 var G;
 try{var s=localStorage.getItem(KEY);G=s?JSON.parse(s):def();G.nodes.forEach(function(n){uid=Math.max(uid,n.id)})}catch(e){G=def()}
 if(!G.cam)G.cam={x:60,y:60,z:1};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}if(window.cloudTouch)cloudTouch()}
+function save(){if(VAULT){vaultTouch();return}try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}if(window.cloudTouch)cloudTouch()}
 var wrap=document.getElementById("wrap"),stage=document.getElementById("stage"),svg=document.getElementById("svg"),
     menuEl=document.getElementById("menu"),toast=document.getElementById("toast"),zl=document.getElementById("zl"),
     els={},links={},connecting=null,cside=null,cst=null,cdrag=null,tmp=null,pan=null,NS="http://www.w3.org/2000/svg";
@@ -1006,6 +1006,7 @@ dq(".pty").onchange=function(){if(!dn)return;if(this.value==="+"){var m=dn;this.
 dq(".bf").onclick=function(){dq("input[type=file]").click()};
 dq("input[type=file]").onchange=async function(){
   var fs=Array.prototype.slice.call(this.files);this.value="";
+  if(VAULT){say("В закрытом холсте файлы недоступны",3000);return}
   for(var i=0;i<fs.length;i++){
     var f=fs[i];
     if(f.size>26214400){say("«"+f.name+"» больше 25 МБ — пропущен",3200);continue}
@@ -1611,6 +1612,7 @@ function showCode(code){
   modal({title:"Код готов",text:"Отправьте код другому человеку. Он откроет эту же страницу, нажмёт «Поделиться» → «Ввести код». Копия сделана на сейчас: после правок нажмите «Обновить», код останется тем же.",ta:1,ro:1,value:code,btns:[copyBtn(),{l:"Закрыть",f:function(){}}]});
 }
 async function pubApi(code){
+  if(VAULT){say("В закрытом холсте коды недоступны",3000);return}
   if(snapOf().length>400000){say("Схема слишком большая для кода. Используйте «Экспорт»",4500);return}
   say("Публикую…");
   try{
@@ -1632,6 +1634,7 @@ async function loadApi(k){
   }catch(e){say(e.message,3500)}
 }
 async function pubCode(code){
+  if(VAULT){say("В закрытом холсте коды недоступны",3000);return}
   if(!(window.claude&&claude.use))return pubApi(code);
   if(!DB){say("Коды работают только на странице Claude, когда вы вошли в аккаунт",4500);return}
   if(snapOf().length>230000){say("Схема слишком большая для кода (больше 230 КБ). Используйте «Экспорт»",4500);return}
@@ -1701,6 +1704,20 @@ function doReset(){
   for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].bp.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
   var dv=G.dev,bg=G.bg,sn=G.snap,nh0=G.nohint;els={};links={};G=def();G.dev=dv;G.bg=bg;G.snap=sn;G.nohint=nh0;animCam();applyCam();save();render();
 };
+/* ---------- вход в личный раздел ---------- */
+(function(){
+  var SEQ=["KeyY","KeyA","KeyR","Minus","KeyL","KeyO","KeyR","KeyE","KeyB","KeyU","KeyI","KeyL","KeyD","KeyE","KeyR"],buf=[];
+  document.addEventListener("keydown",function(e){
+    if(e.repeat||/^(Shift|Control|Alt|Meta)(Left|Right)$/.test(e.code))return;
+    var ae=document.activeElement;
+    if(e.ctrlKey||e.altKey||e.metaKey||typeof ACC==="undefined"||!ACC||VAULT||document.querySelector(".modal.on")||(ae&&(ae.isContentEditable||/^(TEXTAREA|INPUT|SELECT)$/.test(ae.tagName)))){buf=[];return}
+    var n=buf.concat(e.code);
+    buf=n.every(function(c,i){return c===SEQ[i]})?n:(e.code===SEQ[0]?[e.code]:[]);
+    if(buf.length>=2){e.stopImmediatePropagation();e.preventDefault()}
+    if(buf.length===SEQ.length){buf=[];vaultOpen()}
+  },true);
+})();
+
 /* ---------- настройка управления ---------- */
 var MN={ctrl:"Ctrl",alt:"Alt",shift:"Shift"},KN={Equal:"=",Minus:"−",Comma:",",Period:".",Slash:"/",Space:"Пробел",Backspace:"⌫",Delete:"Del",Escape:"Esc",ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→"};
 function pretty(c){return c?c.split("+").map(function(p){return KN[p]||p.replace(/^Key|^Digit/,"").replace(/^Numpad/,"Num ")}).join(" + "):"—"}
@@ -1808,7 +1825,7 @@ function cname(){return G.title||(G.nodes[0]&&G.nodes[0].t)||"Без назва�
 /* сохранения идут по очереди; create=true заводит холст, если его ещё нет в аккаунте */
 function push(create){
   return chain=chain.catch(function(){}).then(async function(){
-    if(!ACC||(!create&&!mine()))return;
+    if(VAULT||!ACC||(!create&&!mine()))return;
     var g=G,c=mine()?g.cloud:null,m=mark(),data=payload(),name=cname(),j;
     if(c&&c.h===m)return;
     try{j=await acc("save",{id:c&&c.id,base:c&&c.at,name:name,data:data})}
@@ -1824,7 +1841,7 @@ function el_(tag,text,parent,cls){var e=document.createElement(tag);e.textConten
 function closeAcc(){accEl.classList.remove("on")}
 function guard(f){return async function(){try{await f()}catch(e){say(e.message,3500);if(!ACC)showAcc()}}}
 async function showAcc(){
-  var box=accEl.querySelector(".ab"),h=accEl.querySelector("h3");box.textContent="";accEl.classList.add("on");
+  var box=accEl.querySelector(".ab"),h=accEl.querySelector("h3");box.textContent="";accEl.classList.add("on");h.onclick=null;
   if(!ACC){
     h.textContent="Вход и регистрация";
     var l=el_("input","",box),p=el_("input","",box);l.placeholder="Логин";l.autocomplete="username";p.placeholder="Пароль (от 8 символов)";p.type="password";
@@ -1834,6 +1851,7 @@ async function showAcc(){
     });
   }else{
     h.textContent="Мои холсты: "+ACC.login;
+    var tap=0,tapT=null;h.onclick=function(){tap++;clearTimeout(tapT);tapT=setTimeout(function(){tap=0},2000);if(tap>=5){tap=0;closeAcc();vaultOpen()}};
     var list=el_("div","Загружаю…",box);
     el_("button",mine()?"Сохранить сейчас":"Сохранить текущий в аккаунт",box,"btn").onclick=guard(async function(){await push(true);say("Сохранено",1800);await showAcc()});
     el_("button","Новый холст",box,"btn").onclick=guard(async function(){
@@ -1860,9 +1878,120 @@ async function showAcc(){
   }
   el_("button","Закрыть",box,"btn").onclick=closeAcc;
 }
-document.getElementById("acc").onclick=showAcc;
+document.getElementById("acc").onclick=function(){if(VAULT){say("В закрытом холсте аккаунт отключён",3000);return}showAcc()};
 accEl.addEventListener("pointerdown",function(e){if(e.target===accEl)closeAcc()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAcc()});
+
+/* ---------- личный раздел: холсты шифруются в браузере (PBKDF2 + AES-GCM), на сервере только шифротекст ---------- */
+var VAULT=null,VK=null,vchain=Promise.resolve();
+function b64e(u){var t="";for(var i=0;i<u.length;i+=8192)t+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(t)}
+function b64d(t){var r=atob(t),u=new Uint8Array(r.length);for(var i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u}
+async function vDerive(pass,salt,iter){
+  var km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:iter,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function vEnc(text){var iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},VK,new TextEncoder().encode(text));return{iv:b64e(iv),ct:b64e(new Uint8Array(ct))}}
+async function vDec(o){return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(o.iv)},VK,b64d(o.ct)))}
+async function vapi(action,x){
+  var r=await fetch("/api/vault",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({action:action,token:ACC&&ACC.token},x))});
+  var j=await r.json().catch(function(){return{}});
+  if(!r.ok){var er=new Error(j.error||("Ошибка "+r.status));er.status=r.status;throw er}
+  return j;
+}
+var vEl=document.createElement("div");vEl.className="modal acc";vEl.innerHTML='<div class="mb"><h3></h3><div class="ab"></div></div>';document.body.appendChild(vEl);
+function closeVault(){vEl.classList.remove("on")}
+vEl.addEventListener("pointerdown",function(e){if(e.target===vEl)closeVault()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeVault()});
+/* для всех, кроме владельца, сервер отвечает как на несуществующий запрос, и здесь ничего не происходит */
+async function vaultOpen(){
+  if(!ACC||VAULT)return;
+  var st;try{st=await vapi("status")}catch(e){if(e.status===429)say(e.message,3000);return}
+  showVault(st);
+}
+function vaultTouch(){if(!VAULT||VAULT.stale)return;clearTimeout(VAULT.t);VAULT.t=setTimeout(function(){vaultPush().catch(function(){})},2500)}
+function vaultPush(){
+  return vchain=vchain.catch(function(){}).then(async function(){
+    if(!VAULT||VAULT.stale||!VK)return;
+    var m=mark();if(VAULT.h===m)return;
+    var snap=snapOf(),name=cname();
+    if(snap.length>400000){say("Холст слишком большой для сохранения",4000);return}
+    try{
+      var j=await vapi("put",{id:VAULT.id,base:VAULT.at,lab:await vEnc(name),data:await vEnc(JSON.stringify({name:name,data:snap}))});
+      VAULT.at=j.at;VAULT.h=m;
+    }catch(e){
+      if(e.status===409){VAULT.stale=true;say("Холст изменён на другом устройстве. Сохранение остановлено, откройте его заново",7000)}
+      else say("Не сохранено в закрытый раздел: "+e.message,3500);
+    }
+  });
+}
+function vbadge(){
+  if(document.getElementById("vbadge"))return;
+  var b=document.createElement("button");b.id="vbadge";b.className="btn";b.textContent="🔒 Закрытый холст · Выйти";
+  b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:60;opacity:.9";
+  b.onclick=async function(){clearTimeout(VAULT.t);await vaultPush().catch(function(){});location.reload()};
+  document.body.appendChild(b);
+}
+async function vaultEnter(id,g,at){
+  clearTimeout(syncT);try{await push()}catch(e){}
+  VAULT={id:id,at:at,h:0,stale:false,t:null};
+  applySchema(g);VAULT.h=mark();vbadge();closeVault();
+  say("Закрытый холст: аккаунт, коды и файлы отключены. Выйти можно кнопкой слева внизу",5000);
+}
+async function showVault(st){
+  var box=vEl.querySelector(".ab"),h=vEl.querySelector("h3");box.textContent="";vEl.classList.add("on");
+  h.textContent="Личный раздел";
+  function guardV(f){return async function(){try{await f()}catch(e){unsay();say(e.message,3500)}}}
+  if(!st.cfg){
+    var p1=el_("input","",box),p2=el_("input","",box);p1.type=p2.type="password";p1.placeholder="Пароль (от 16 символов)";p2.placeholder="Повторите пароль";p1.autocomplete=p2.autocomplete="new-password";
+    el_("p","Пароль нигде не сохраняется и не восстанавливается: забудете, данные не вернуть.",box);
+    el_("button","Создать",box,"btn").onclick=guardV(async function(){
+      if(p1.value.length<16){say("Пароль короче 16 символов",2500);return}
+      if(p1.value!==p2.value){say("Пароли не совпадают",2500);return}
+      say("Готовлю ключ…",0);
+      var salt=crypto.getRandomValues(new Uint8Array(16)),iter=600000;
+      VK=await vDerive(p1.value,salt,iter);
+      await vapi("setup",{cfg:{salt:b64e(salt),iter:iter,ver:await vEnc("ok")}});
+      unsay();showVault(await vapi("status"));
+    });
+  }else if(!VK){
+    var p=el_("input","",box);p.type="password";p.placeholder="Пароль";p.autocomplete="current-password";
+    var go=guardV(async function(){
+      say("Проверяю пароль…",0);
+      VK=await vDerive(p.value,b64d(st.cfg.salt),st.cfg.iter);
+      try{if(await vDec(st.cfg.ver)!=="ok")throw 0}catch(e){VK=null;unsay();say("Неверный пароль",2500);return}
+      unsay();showVault(st);
+    });
+    el_("button","Открыть",box,"btn").onclick=go;p.onkeydown=function(e){if(e.key==="Enter")go()};
+    setTimeout(function(){p.focus()},50);
+  }else{
+    var list=el_("div",st.items.length?"":"Холстов пока нет.",box);
+    for(var i=0;i<st.items.length;i++)(function(it){
+      var row=el_("div","",list,"cv"),lab="(не удалось расшифровать)";
+      vDec(it.lab).then(function(t){lab=t;ob.textContent=lab+", "+new Date(it.at).toLocaleString("ru")}).catch(function(){});
+      var ob=el_("button",lab,row,"btn");
+      ob.onclick=guardV(async function(){
+        var r=await vapi("get",{id:it.id}),o=JSON.parse(await vDec(r.data));
+        await vaultEnter(it.id,JSON.parse(o.data),r.at);
+      });
+      el_("button","⬇",row,"btn").title="Скачать зашифрованную копию";
+      row.lastChild.onclick=guardV(async function(){
+        var r=await vapi("get",{id:it.id}),u=URL.createObjectURL(new Blob([JSON.stringify({v:1,id:it.id,at:r.at,lab:it.lab,data:r.data})],{type:"application/json"})),a=document.createElement("a");
+        a.href=u;a.download="vault-"+it.id+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000);
+      });
+      el_("button","✕",row,"btn dn").onclick=guardV(async function(){
+        if(!confirm("Удалить этот холст без возможности восстановления?"))return;
+        await vapi("delete",{id:it.id});showVault(await vapi("status"));
+      });
+    })(st.items[i]);
+    if(st.items.length<3)el_("button","Новый холст",box,"btn").onclick=guardV(async function(){
+      var g={nodes:[{id:1,t:"Новая ветка",x:200,y:150,o:false}],edges:[],cam:{x:60,y:60,z:1}},name="Закрытый холст";
+      var j=await vapi("put",{lab:await vEnc(name),data:await vEnc(JSON.stringify({name:name,data:JSON.stringify(g)}))});
+      await vaultEnter(j.id,g,j.at);
+    });
+    el_("button","Заблокировать",box,"btn").onclick=function(){VK=null;closeVault()};
+  }
+  el_("button","Закрыть",box,"btn").onclick=closeVault;
+}
 cloudTouch();
 
 applyBg();applyCam();render();applyDev();
