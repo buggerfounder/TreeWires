@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>TreeWires: админ-панель</title>
+<style>
+:root{color-scheme:light dark;--bg1:#eef1fb;--bg2:#f7eefb;--fg:#1b1d2a;--mut:#6a6f87;--card:rgba(255,255,255,.75);--bd:rgba(40,50,90,.14);--ac:#4b6fe0}
+@media (prefers-color-scheme:dark){:root{--bg1:#0d1020;--bg2:#1a1030;--fg:#eef0ff;--mut:#9aa0c0;--card:rgba(30,34,62,.7);--bd:rgba(160,170,255,.18);--ac:#8aa4ff}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;padding:16px;color:var(--fg);font:15px/1.4 system-ui,sans-serif;background:linear-gradient(135deg,var(--bg1),var(--bg2))}
+h1{font-size:20px;margin:0}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+button,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:9px;padding:9px 13px}
+button{cursor:pointer}button:hover{border-color:var(--ac)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.del{color:#e0475b}
+#login{max-width:320px;margin:18vh auto;display:grid;gap:10px}
+header,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between;margin-bottom:12px}
+main{display:grid;grid-template-columns:minmax(240px,1fr) 1.6fr;gap:12px;align-items:start}
+#list{display:grid;gap:6px;max-height:calc(100vh - 100px);overflow:auto}
+.it{text-align:left;min-width:0}.it[aria-current=true]{border-color:var(--ac);box-shadow:inset 3px 0 0 var(--ac)}
+.it b{display:block;font:600 16px ui-monospace,monospace;letter-spacing:.08em}
+.it span{display:block;color:var(--mut);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#side{display:grid;gap:10px}
+svg{width:100%;height:340px;border:1px solid var(--bd);border-radius:10px;touch-action:none;cursor:grab}
+textarea{width:100%;min-height:90px;resize:vertical}
+#msg,#err{color:var(--mut);min-height:20px;margin:0}
+@media (max-width:700px){main{grid-template-columns:1fr}#list{max-height:40vh}}
+</style>
+</head>
+<body>
+<form id="login" class="box">
+  <h1>Админ-панель TreeWires</h1>
+  <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password" required aria-label="Пароль">
+  <button>Войти</button>
+  <p id="err" role="alert"></p>
+</form>
+<div id="app" hidden>
+  <header><h1>Коды полотен: <span id="count"></span></h1>
+    <div class="row"><button id="reload">Обновить список</button><button id="exit">Выйти</button></div></header>
+  <main>
+    <div id="list"></div>
+    <div id="side" class="box">
+      <div class="row"><button id="show" disabled>Раскрыть выделенный код</button><button id="del" class="del" disabled>Удалить</button></div>
+      <svg id="pv" role="img" aria-label="Предпросмотр части полотна"></svg>
+      <textarea id="note" placeholder="Заметка к этому коду (видна только в админ-панели)" disabled></textarea>
+      <div class="row"><button id="save" disabled>Сохранить заметку</button></div>
+      <p id="msg" role="status">Выберите код в списке.</p>
+    </div>
+  </main>
+</div>
+<script>
+var $=function(id){return document.getElementById(id)},pass="",items=[],sel=null,codes={},view=null;
+async function api(action,extra){
+  var r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({action:action,password:pass},extra))});
+  var j=await r.json().catch(function(){return{}});
+  if(!r.ok)throw new Error(j.error||"Ошибка "+r.status);
+  return j;
+}
+function say(t){$("msg").textContent=t}
+function fail(e){say(e.message)}
+function enable(on){["show","del","note","save"].forEach(function(i){$(i).disabled=!on})}
+function render(){
+  $("count").textContent=items.length;
+  $("list").textContent=items.length?"":"Пока никто не создавал кодов.";
+  items.forEach(function(it){
+    var b=document.createElement("button");b.className="it";b.setAttribute("aria-current",it.id===sel);
+    var c=document.createElement("b");c.textContent=codes[it.id]||"••••-••••";b.appendChild(c);
+    [(it.title||"Без названия")+", веток: "+it.n+(it.at?", "+new Date(it.at).toLocaleString("ru"):""),it.note].forEach(function(t){
+      if(!t)return;var s=document.createElement("span");s.textContent=t;b.appendChild(s)});
+    b.onclick=function(){open(it)};$("list").appendChild(b);
+  });
+}
+async function load(){
+  items=(await api("list")).items;codes={};sel=null;enable(false);$("note").value="";$("pv").textContent="";render();say("Выберите код в списке.");
+}
+async function open(it){
+  sel=it.id;enable(false);render();$("note").value=it.note;$("pv").textContent="";say("Загружаю…");
+  try{
+    var j=await api("preview",{id:it.id});if(sel!==it.id)return;
+    enable(true);say("Предпросмотр можно двигать мышью или пальцем.");
+    draw(JSON.parse(j.data));
+  }catch(e){if(sel===it.id)fail(e)}
+}
+function el(tag,attrs,parent){
+  var e=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(var k in attrs)e.setAttribute(k,attrs[k]);
+  return parent.appendChild(e);
+}
+function draw(g){
+  var svg=$("pv"),map={},cats={};svg.textContent="";
+  (g.cats||[]).forEach(function(c){cats[c.id]=c.color});
+  g.nodes.forEach(function(n){map[n.id]=n});
+  function mid(n){return[n.x+(n.w||200)/2,n.y+(n.h||46)/2]}
+  g.edges.forEach(function(e){
+    var a=map[e[0]],b=map[e[1]];if(!a||!b)return;var p=mid(a),q=mid(b);
+    el("line",{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:"#8890b5","stroke-width":2},svg);
+  });
+  g.nodes.forEach(function(n){
+    var w=n.w||200,h=n.h||46;
+    el("rect",{x:n.x,y:n.y,width:w,height:h,rx:12,fill:"Canvas",stroke:cats[n.ty]||"#5b8def","stroke-width":2},svg);
+    var t=el("text",{x:n.x+w/2,y:n.y+h/2+5,"text-anchor":"middle",fill:"CanvasText","font-size":14},svg);
+    var s=String(n.t||""),max=Math.floor(w/8);t.textContent=s.length>max?s.slice(0,max)+"…":s;
+  });
+  var f=g.nodes[0];
+  view=f?[f.x-60,mid(f)[1]-280,900,560]:[0,0,900,560];
+  svg.setAttribute("viewBox",view.join(" "));
+}
+var drag=null;
+$("pv").onpointerdown=function(e){drag=[e.clientX,e.clientY];this.setPointerCapture(e.pointerId)};
+$("pv").onpointerup=$("pv").onpointercancel=function(){drag=null};
+$("pv").onpointermove=function(e){
+  if(!drag||!view)return;
+  var k=Math.max(view[2]/this.clientWidth,view[3]/this.clientHeight);
+  view[0]-=(e.clientX-drag[0])*k;view[1]-=(e.clientY-drag[1])*k;drag=[e.clientX,e.clientY];
+  this.setAttribute("viewBox",view.join(" "));
+};
+$("login").onsubmit=async function(e){
+  e.preventDefault();pass=$("pass").value;$("err").textContent="Проверяю…";
+  try{await load();$("login").hidden=true;$("app").hidden=false;$("pass").value="";$("err").textContent=""}
+  catch(x){$("err").textContent=x.message}
+};
+$("reload").onclick=function(){load().catch(fail)};
+$("exit").onclick=function(){location.reload()};
+$("show").onclick=async function(){
+  var id=sel;
+  try{codes[id]=(await api("reveal",{id:id})).code;render();say("Код раскрыт: "+codes[id])}catch(e){fail(e)}
+};
+async function saveNote(){
+  var id=sel,t=$("note").value,it=items.filter(function(x){return x.id===id})[0];
+  if(!it||it.note===t){say("Заметка сохранена.");return}
+  try{await api("note",{id:id,note:t});it.note=t;say("Заметка сохранена.")}catch(e){fail(e)}
+}
+$("note").onchange=saveNote;
+$("note").maxLength=2000;
+$("save").onclick=saveNote;
+$("del").onclick=async function(){
+  var id=sel;
+  if(!confirm("Удалить этот код? Схема по нему перестанет открываться, вернуть её нельзя."))return;
+  try{await api("delete",{id:id});await load();say("Код удалён.")}catch(e){fail(e)}
+};
+</script>
+</body>
+</html>
