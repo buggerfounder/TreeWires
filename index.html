@@ -27,6 +27,8 @@ h1{margin:0;font-size:22px;letter-spacing:-.01em;background:linear-gradient(90de
 #prog{color:var(--mut);font-size:13px}
 .wrap{position:relative;z-index:1;flex:1;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(var(--grid) 1.3px,transparent 1.3px)}
 .wrap.pan{cursor:grabbing}
+.wrap{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wrap .t[contenteditable="true"]{-webkit-user-select:text;user-select:text}
 .stage{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
 .stage.anim{transition:transform .45s cubic-bezier(.3,.8,.3,1)}
 .stage.conn,.stage.conn .nd{cursor:crosshair}
