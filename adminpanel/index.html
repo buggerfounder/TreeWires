@@ -27,6 +27,12 @@ main{display:grid;grid-template-columns:minmax(240px,1fr) 1.6fr;gap:12px;align-i
 #side{display:grid;gap:10px}
 svg{width:100%;height:340px;border:1px solid var(--bd);border-radius:10px;touch-action:none;cursor:grab}
 textarea{width:100%;min-height:90px;resize:vertical}
+.view{position:relative}.view svg{display:block}
+.tools{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.tools button{background:Canvas}
+.view.full{position:fixed;inset:0;z-index:10;background:Canvas}
+.view.full svg{height:100%;border:0;border-radius:0}
+.view.full .tools{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 #msg,#err{color:var(--mut);min-height:20px;margin:0}
 @media (max-width:700px){main{grid-template-columns:1fr}#list{max-height:40vh}}
 </style>
@@ -45,7 +51,9 @@ textarea{width:100%;min-height:90px;resize:vertical}
     <div id="list"></div>
     <div id="side" class="box">
       <div class="row"><button id="show" disabled>Раскрыть выделенный код</button><button id="del" class="del" disabled>Удалить</button></div>
-      <svg id="pv" role="img" aria-label="Предпросмотр части полотна"></svg>
+      <div class="view" id="view"><svg id="pv" role="img" aria-label="Предпросмотр части полотна"></svg>
+        <div class="tools"><button id="zout" aria-label="Уменьшить" hidden>−</button><button id="zin" aria-label="Увеличить" hidden>+</button><button id="full" disabled>Открыть целиком</button></div>
+      </div>
       <textarea id="note" placeholder="Заметка к этому коду (видна только в админ-панели)" disabled></textarea>
       <div class="row"><button id="save" disabled>Сохранить заметку</button></div>
       <p id="msg" role="status">Выберите код в списке.</p>
@@ -62,7 +70,7 @@ async function api(action,extra){
 }
 function say(t){$("msg").textContent=t}
 function fail(e){say(e.message)}
-function enable(on){["show","del","note","save"].forEach(function(i){$(i).disabled=!on})}
+function enable(on){["show","del","note","save","full"].forEach(function(i){$(i).disabled=!on})}
 function render(){
   $("count").textContent=items.length;
   $("list").textContent=items.length?"":"Пока никто не создавал кодов.";
@@ -97,7 +105,7 @@ function draw(g){
   function mid(n){return[n.x+(n.w||200)/2,n.y+(n.h||46)/2]}
   g.edges.forEach(function(e){
     var a=map[e[0]],b=map[e[1]];if(!a||!b)return;var p=mid(a),q=mid(b);
-    el("line",{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:"#8890b5","stroke-width":2},svg);
+    el("polyline",{points:[p].concat(e[5]||[],[q]).join(" "),fill:"none",stroke:"#8890b5","stroke-width":2},svg);
   });
   g.nodes.forEach(function(n){
     var w=n.w||200,h=n.h||46;
@@ -109,6 +117,30 @@ function draw(g){
   view=f?[f.x-60,mid(f)[1]-280,900,560]:[0,0,900,560];
   svg.setAttribute("viewBox",view.join(" "));
 }
+/* полный просмотр: всё полотно на весь экран */
+var part=null;
+function apply(){$("pv").setAttribute("viewBox",view.join(" "))}
+function zoom(k){
+  view=[view[0]+view[2]*(1-k)/2,view[1]+view[3]*(1-k)/2,view[2]*k,view[3]*k];apply();
+}
+function setFull(on){
+  if(on===$("view").classList.contains("full"))return;
+  $("view").classList.toggle("full",on);$("zin").hidden=$("zout").hidden=!on;
+  $("full").textContent=on?"Закрыть":"Открыть целиком";
+  document.body.style.overflow=on?"hidden":"";
+  if(on){
+    part=view.slice();var b=$("pv").getBBox();
+    view=[b.x-40,b.y-40,b.width+80,b.height+80];
+  }else view=part;
+  apply();
+}
+$("full").onclick=function(){setFull(!$("view").classList.contains("full"))};
+$("zin").onclick=function(){zoom(.75)};$("zout").onclick=function(){zoom(1/.75)};
+$("pv").addEventListener("wheel",function(e){
+  if(!$("view").classList.contains("full"))return;
+  e.preventDefault();zoom(e.deltaY>0?1.12:1/1.12);
+},{passive:false});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")setFull(false)});
 var drag=null;
 $("pv").onpointerdown=function(e){drag=[e.clientX,e.clientY];this.setPointerCapture(e.pointerId)};
 $("pv").onpointerup=$("pv").onpointercancel=function(){drag=null};
