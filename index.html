@@ -41,6 +41,7 @@ svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer
 .link{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:6 8;animation:flow 1.2s linear infinite;opacity:.85}
 .tmp{fill:none;stroke:var(--fg);stroke-width:2.5;stroke-dasharray:3 7;stroke-linecap:round;animation:flow .6s linear infinite}
 .hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:default}
+[data-dev=pc] .hit{cursor:grab}
 @keyframes flow{to{stroke-dashoffset:-14}}
 .nd{position:absolute;left:0;top:0;transition:transform .5s cubic-bezier(.3,.8,.3,1);cursor:grab;user-select:none}
 .nd.drag{transition:none;z-index:5;cursor:grabbing}
@@ -654,6 +655,37 @@ function dragBend(o,i,x,y,sa,sb){
   var before=side(i-1,sa,0),after=side(i+1,sb,last).reverse();
   return simp(p.slice(0,i).concat(before,[p[i]],after,p.slice(i+1)));
 }
+/* ближайший к точке p отрезок ломаной o */
+function nearSeg(o,p){
+  var best=0,bd=1e18;
+  for(var i=0;i<o.length-1;i++){
+    var a=o[i],b=o[i+1],x=Math.max(Math.min(a[0],b[0]),Math.min(Math.max(a[0],b[0]),p.x)),y=Math.max(Math.min(a[1],b[1]),Math.min(Math.max(a[1],b[1]),p.y)),d=Math.hypot(p.x-x,p.y-y);
+    if(d<bd){bd=d;best=i}
+  }
+  return best;
+}
+/* тянем целый отрезок j ломаной o поперёк себя на координату v; концы у узлов остаются на месте */
+function dragSeg(o,j,v,sa,sb){
+  var m=o.length,last=m-1,p=o.map(function(q){return q.slice()}),hz=Math.abs(o[j][1]-o[j+1][1])<1,ax=hz?1:0;
+  function stub(q,s){return[q[0]+NRM[s][0]*30,q[1]+NRM[s][1]*30]}
+  function at(q){var r=q.slice();r[ax]=v;return r}
+  if(m===2){
+    if(Math.hypot(o[1][0]-o[0][0],o[1][1]-o[0][1])<80)return o;
+    var a=stub(o[0],sa),b=stub(o[1],sb);return simp([o[0],a,at(a),at(b),b,o[1]]);
+  }
+  if(j===0){
+    if(Math.hypot(o[1][0]-o[0][0],o[1][1]-o[0][1])<40)return o;
+    var a1=stub(o[0],sa);return simp([o[0],a1,at(a1),at(o[1])].concat(p.slice(2)));
+  }
+  if(j===m-2){
+    if(Math.hypot(o[last][0]-o[last-1][0],o[last][1]-o[last-1][1])<40)return o;
+    var b1=stub(o[last],sb);return simp(p.slice(0,m-2).concat([at(o[last-1]),at(b1),b1,o[last]]));
+  }
+  /* отрезок рядом с узлом не заходит за его границу */
+  if(j===1&&NRM[sa][ax]&&(v-o[0][ax])*NRM[sa][ax]<14)v=o[0][ax]+NRM[sa][ax]*14;
+  if(j===m-3&&NRM[sb][ax]&&(v-o[last][ax])*NRM[sb][ax]<14)v=o[last][ax]+NRM[sb][ax]*14;
+  p[j][ax]=p[j+1][ax]=v;return simp(p);
+}
 function drawBends(L,e){
   if(L.busy)return;
   L.bp.textContent="";
@@ -1088,7 +1120,7 @@ peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEdito
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
 var VERSION="0.8.0",YEAR="2026";
 var CHANGELOG=[
- {v:"0.8.0",d:"13.12.2026",i:["Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Конец готовой линии можно перетащить в любое место границы, в том числе на том же узле"]},
+ {v:"0.8.0",d:"13.12.2026",i:["Готовую линию на ПК можно взять за любой отрезок и перетащить в сторону; Ctrl+ЛКМ по-прежнему удаляет, «Сбросить изгибы» возвращает автомаршрут","Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Конец готовой линии можно перетащить в любое место границы, в том числе на том же узле"]},
  {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений, разработчики (с Discord) и раздел «Поддержка» в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
  {v:"0.6.0",d:"",i:["Метки на поле: видимые, с названием и цветом, перетаскиваются","Кнопка «Метки» в углу: список, переход к метке и удаление","ПКМ на пустом месте: «Новый узел» и «Новая метка»"]},
  {v:"0.5.0",d:"",i:["Описание узла видно на карточке, редактирование в боковой панели","Вложения: файлы и ссылки","Типы узлов с цветами, подписи на линиях"]},
@@ -1393,7 +1425,24 @@ function render(focusId){
       L={v:document.createElementNS(NS,"path"),h:document.createElementNS(NS,"path")};makeHandles(L,e);L.ar=document.createElementNS(NS,"path");
       L.v.setAttribute("class","link");L.h.setAttribute("class","hit");
       L.h.addEventListener("pointerdown",function(ev){
-        if(ev.button===0&&delMod(ev)){ev.preventDefault();ev.stopPropagation();delEdge(e[0],e[1])}
+        if(ev.button!==0)return;
+        if(delMod(ev)){ev.preventDefault();ev.stopPropagation();delEdge(e[0],e[1]);return}
+        if(ev.pointerType!=="mouse"||DEV!=="pc"||G.ls==="old"||!L.pts||L.pts.length<2)return;
+        ev.preventDefault();ev.stopPropagation();hideMenu();
+        var o=L.pts.map(function(q){return q.slice()}),st=stagePt(ev),j=nearSeg(o,st),ax=Math.abs(o[j][1]-o[j+1][1])<1?1:0,k=ax?"y":"x",base=o[j][ax],moved=false;
+        L.h.setPointerCapture(ev.pointerId);
+        L.h.onpointermove=function(m){
+          var q=stagePt(m);if(!moved&&Math.abs(q[k]-st[k])<4)return;
+          if(!moved){moved=true;L.busy=true;L.want=null;L.bp.textContent=""}
+          var n=dragSeg(o,j,Math.round(base+q[k]-st[k]),e[2]||"r",e[3]||"l");
+          if(n.length>2)e[5]=n.slice(1,-1);else delete e[5];
+          L.pts=n;var d=pathD(n);L.v.setAttribute("d",d);L.h.setAttribute("d",d);
+          if(L.tx){var mp=polyMid(n);L.tx.setAttribute("x",mp[0]);L.tx.setAttribute("y",mp[1]+4)}
+        };
+        L.h.onpointerup=L.h.onpointercancel=function(){
+          L.h.onpointermove=L.h.onpointerup=L.h.onpointercancel=null;L.busy=false;
+          if(moved){save();render()}
+        };
       });
       L.h.addEventListener("contextmenu",function(ev){
         ev.preventDefault();ev.stopPropagation();
