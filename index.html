@@ -11,11 +11,7 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 :root[data-theme="dark"]{--bg1:#0d1020;--bg2:#1a1030;--fg:#eef0ff;--mut:#9aa0c0;--card:rgba(30,34,62,.7);--bd:rgba(160,170,255,.18);--grid:rgba(160,170,255,.16);--menu:rgba(28,31,58,.94)}
 html,body{height:100%}
 body{margin:0;color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(135deg,var(--bg1),var(--bg2));overflow:hidden;display:flex;flex-direction:column}
-.blob{position:fixed;border-radius:50%;filter:blur(80px);opacity:.35;pointer-events:none;animation:float 18s ease-in-out infinite alternate}
-.b1{width:420px;height:420px;background:#4f7cff;left:-100px;top:-80px}
-.b2{width:380px;height:380px;background:#c04fff;right:-80px;bottom:-60px;animation-delay:-6s}
-.b3{width:300px;height:300px;background:#19d3b0;left:45%;top:55%;opacity:.2;animation-delay:-11s}
-@keyframes float{to{transform:translate(70px,50px) scale(1.15)}}
+#fx{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none}
 header{position:relative;z-index:2;display:flex;align-items:center;gap:12px;padding:14px 22px;flex-wrap:wrap}
 h1{margin:0;font-size:22px;letter-spacing:-.01em;background:linear-gradient(90deg,#6ea0ff,#d57bff,#2fe0bd);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:shine 6s linear infinite}
 @keyframes shine{to{background-position:-200% 0}}
@@ -187,11 +183,11 @@ body.ctrl .hit:hover+*{opacity:1}
 .seg{display:flex;gap:6px}
 .seg .btn{flex:1}
 body.nodots .wrap{background-image:none!important}
-body.noblobs .blob{display:none}
+.seg{flex-wrap:wrap}
 </style>
 </head>
 <body>
-<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
 <header>
 <h1>Дерево веток</h1>
 <div class="hint">СКМ (колёсико зажать) или ЛКМ по пустому — двигать поле · колесо — масштаб · ПКМ рамкой — выделить группу · ветка двигается с детьми (Shift — одна) · угол ветки — размер · Ctrl+ЛКМ — удалить · точки по краям ветки — соединять, кружки на концах линии — переносить · ПКМ — меню · Shift+ПКМ или клавиша C над веткой — текст по центру</div>
@@ -554,6 +550,47 @@ function applyDev(){
   document.querySelectorAll("[data-d]").forEach(function(b){b.classList.toggle("on",b.dataset.d===cur)});
   document.getElementById("dvNow").textContent=manual?"":"Сейчас определён "+(DEV==="mobile"?"телефон":"ПК");
 }
+/* точки поля стоят с шагом 26, первая — в 13 */
+function snapV(v){return Math.round((v-13)/26)*26+13}
+var fx=document.getElementById("fx"),fxc=fx.getContext("2d"),fxP=[],fxId=0,fxW=0,fxH=0,fxLast=0,
+    still=matchMedia("(prefers-reduced-motion:reduce)");
+function startFx(){
+  cancelAnimationFrame(fxId);
+  var a=(G.bg&&G.bg.anim)||"",k=window.devicePixelRatio||1;
+  fxW=innerWidth;fxH=innerHeight;fx.width=fxW*k;fx.height=fxH*k;fxc.setTransform(k,0,0,k,0,0);
+  if(!a||!fxc)return;
+  var n=Math.min(a==="stars"?160:a==="net"?70:40,Math.round(fxW*fxH/(a==="stars"?6000:13000)));
+  fxP=[];for(var i=0;i<n;i++)fxP.push({x:Math.random()*fxW,y:Math.random()*fxH,vx:Math.random()-.5,vy:Math.random()-.5,r:Math.random(),f:Math.random()*6.28});
+  var col=getComputedStyle(document.documentElement).getPropertyValue("--fg").trim();
+  if(still.matches){drawFx(a,0,col);return}
+  (function step(t){
+    fxId=requestAnimationFrame(step);
+    if(t-fxLast<33)return;fxLast=t;drawFx(a,(t||0)/1000,col);
+  })(0);
+}
+function drawFx(a,t,col){
+  var c=fxc;c.clearRect(0,0,fxW,fxH);c.fillStyle=c.strokeStyle=col;c.lineWidth=1.2;
+  if(a==="waves"){
+    for(var w=0;w<5;w++){
+      c.globalAlpha=.16;c.beginPath();
+      for(var x=0;x<=fxW+12;x+=12){var y=fxH*(.45+w*.11)+Math.sin(x/(170+w*30)+t*(.35+w*.08)+w)*(26+w*7)+Math.sin(x/71-t*.25+w*2)*9;x?c.lineTo(x,y):c.moveTo(x,y)}
+      c.stroke();
+    }
+  }else fxP.forEach(function(p,i){
+    if(a==="stars"){p.x=(p.x+.04+p.r*.12)%fxW;c.globalAlpha=.15+.55*Math.abs(Math.sin(t*(.4+p.r)+p.f))}
+    else if(a==="net"){p.x=(p.x+p.vx*.6+fxW)%fxW;p.y=(p.y+p.vy*.6+fxH)%fxH;c.globalAlpha=.4}
+    else{p.y-=.3+p.r*.7;p.x+=Math.sin(t+p.f)*.3;if(p.y<-30)p.y=fxH+30;c.globalAlpha=.22}
+    c.beginPath();c.arc(p.x,p.y,a==="bubbles"?4+p.r*18:a==="net"?1.8:.6+p.r*1.4,0,6.283);
+    a==="bubbles"?c.stroke():c.fill();
+    if(a==="net")for(var j=i+1;j<fxP.length;j++){
+      var q=fxP[j],d=Math.hypot(p.x-q.x,p.y-q.y);
+      if(d<130){c.globalAlpha=.25*(1-d/130);c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke()}
+    }
+  });
+  c.globalAlpha=1;
+}
+addEventListener("resize",startFx);
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",startFx);
 var BGS=[
   {id:"",name:"Стандартный"},
   {id:"#f4f5f7",name:"Светло-серый"},
@@ -564,7 +601,7 @@ var BGS=[
   {id:"#10231b",name:"Тёмный лес"}
 ];
 var stEl=document.createElement("div");stEl.className="modal";
-stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><label class="tg">Цветные пятна<input type="checkbox" id="sBlobs"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><div class="mr"><button class="btn sok">Готово</button></div></div>';
+stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><div class="mr"><button class="btn sok">Готово</button></div></div>';
 document.body.appendChild(stEl);
 var THEME0=document.documentElement.getAttribute("data-theme");
 function applyBg(){
@@ -577,7 +614,7 @@ function applyBg(){
     if(THEME0)root.setAttribute("data-theme",THEME0);else root.removeAttribute("data-theme");
   }
   document.body.classList.toggle("nodots",!!b.nodots);
-  document.body.classList.toggle("noblobs",!!b.noblobs);
+  startFx();
 }
 function setBg(k,v){if(!G.bg)G.bg={};G.bg[k]=v;save();applyBg()}
 function renderBg(){
@@ -596,7 +633,8 @@ function stq(s){return stEl.querySelector(s)}
 function openSettings(){
   hideMenu();renderBg();applyDev();
   stq("#sDots").checked=!(G.bg&&G.bg.nodots);
-  stq("#sBlobs").checked=!(G.bg&&G.bg.noblobs);
+  stq("#sSnap").checked=!!G.snap;
+  markAnim();
   stq("#sLines").checked=G.ls!=="old";
   stEl.classList.add("on");
 }
@@ -605,7 +643,9 @@ function setLS(v){G.ls=v;queue.length=0;for(var k in links){links[k].sig=null;li
 document.getElementById("cfg").onclick=openSettings;
 stq(".sok").onclick=closeSettings;
 stq("#sDots").onchange=function(){setBg("nodots",!this.checked)};
-stq("#sBlobs").onchange=function(){setBg("noblobs",!this.checked)};
+function markAnim(){var a=(G.bg&&G.bg.anim)||"";stEl.querySelectorAll("[data-a]").forEach(function(b){b.classList.toggle("on",b.dataset.a===a)})}
+stEl.querySelectorAll("[data-a]").forEach(function(b){b.onclick=function(){setBg("anim",b.dataset.a);markAnim()}});
+stq("#sSnap").onchange=function(){G.snap=this.checked;save()};
 stq("#sLines").onchange=function(){setLS(this.checked?"new":"old")};
 stEl.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){G.dev=b.dataset.d;save();applyDev()}});
 stEl.addEventListener("pointerdown",function(e){if(e.target===stEl)closeSettings()});
@@ -1017,7 +1057,9 @@ function mkEl(n){
     moving=true;dragging=true;queue.length=0;for(var lk in links)links[lk].want=null;hideMenu();
     if(mode==="rs"){n.w=Math.max(MINW,Math.round(r0.w+ax/z));n.h=Math.max(MINH,Math.round(r0.h+ay/z));render();return}
     el.classList.add("drag");
-    group.forEach(function(g){g.n.x=g.x+ax/z;g.n.y=g.y+ay/z});render();
+    var mx=ax/z,my=ay/z;
+    if(G.snap){var g0=group.filter(function(g){return g.n===n})[0];mx=snapV(g0.x+mx)-g0.x;my=snapV(g0.y+my)-g0.y}
+    group.forEach(function(g){g.n.x=g.x+mx;g.n.y=g.y+my});render();
   });
   function up(){
     if(!down)return;down=false;
@@ -1119,10 +1161,10 @@ try{if(window.claude&&claude.use)claude.use("db").then(function(d){DB=d}).catch(
 function copyBtn(){return{l:"Копировать",f:function(ta){ta.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}say(ok?"Скопировано":"Нажмите Ctrl+C",2000);return false}}}
 function genCode(){var al="ABCDEFGHJKMNPQRSTUVWXYZ23456789",a=new Uint8Array(8),s="";crypto.getRandomValues(a);for(var i=0;i<8;i++)s+=al[a[i]%al.length];return s.slice(0,4)+"-"+s.slice(4)}
 function plainCode(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"")}
-function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.bg;delete c.code;delete c.shareKey;return JSON.stringify(c)}
+function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.bg;delete c.snap;delete c.code;delete c.shareKey;return JSON.stringify(c)}
 function applySchema(g){
   if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
-  g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;
+  g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;
   if(connecting)endConnect();queue.length=0;
   for(var i in els)els[i].remove();
   for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
@@ -1204,7 +1246,7 @@ document.getElementById("imp").onclick=function(){
       try{
         var g=JSON.parse(ta.value);
         if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
-        g.cam=g.cam||{x:60,y:60,z:1};g.dev=G.dev;g.bg=G.bg;
+        g.cam=g.cam||{x:60,y:60,z:1};g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;
         if(connecting)endConnect();
         for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
         els={};links={};G=g;uid=0;G.nodes.forEach(function(n){uid=Math.max(uid,n.id)});
@@ -1219,7 +1261,7 @@ document.getElementById("reset").onclick=function(){
 function doReset(){
   if(connecting)endConnect();
   for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
-  var dv=G.dev,bg=G.bg;els={};links={};G=def();G.dev=dv;G.bg=bg;animCam();applyCam();save();render();
+  var dv=G.dev,bg=G.bg,sn=G.snap;els={};links={};G=def();G.dev=dv;G.bg=bg;G.snap=sn;animCam();applyCam();save();render();
 };
 applyBg();applyCam();render();applyDev();
 if(DEV==="mobile")say("Один палец — двигать · два — масштаб · коснитесь ветки — кнопки · удерживайте — меню",5000);
