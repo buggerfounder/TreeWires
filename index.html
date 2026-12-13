@@ -204,6 +204,7 @@ h1{cursor:text}
 .acc .mb input,.acc .mb>.ab>button{display:block;width:100%;margin:6px 0}
 .acc input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:9px;padding:9px;box-sizing:border-box}
 .acc .mb{max-height:85vh;overflow:auto}.cv{display:flex;gap:6px;margin:6px 0}.cv button:first-child{flex:1;text-align:left}
+.kg{margin:12px 0 2px;font-size:12px;color:var(--mut);font-weight:600}.kr{display:flex;align-items:center;gap:6px;padding:3px 0}.kr .kl{flex:1;min-width:0}.kr .kb{min-width:130px;font-variant-numeric:tabular-nums}.kr .kb.rec{border-color:#6ea0ff;background:rgba(110,140,255,.3);animation:kpulse 1s ease-in-out infinite}.kr .ib2{padding:5px 9px;min-width:0}.kr .ib2:disabled{opacity:.35;cursor:default;transform:none;box-shadow:none}@keyframes kpulse{50%{box-shadow:0 0 0 3px rgba(110,160,255,.45)}}
 </style>
 </head>
 <body>
@@ -227,7 +228,7 @@ h1{cursor:text}
 <div class="toast" id="toast"></div>
 <script>
 var KEY="branches-v3",W=200,H=46,GX=90,GY=22,MINW=130,MINH=36,MINZ=0.005,MAXZ=12,uid=0;
-var CTLDEF={wheel:"zoom",lmb:"pan",mod:"ctrl",keyDesc:"KeyD",keyCenter:"KeyC",keyDel:"Delete"},CTL=Object.assign({},CTLDEF);
+var CTLDEF={wheel:"zoom",lmb:"pan",mod:"ctrl",single:"shift",center:"shift"},CTL=Object.assign({},CTLDEF);
 try{Object.assign(CTL,JSON.parse(localStorage.getItem("tw-ctl")))}catch(e){}
 function nw(n){return n.w||W}
 function dLines(n){if(!n.d||!n.d.trim())return 0;var cpl=Math.max(8,Math.floor((nw(n)-40)/6.4)),len=Math.min(n.d.replace(/\s+/g," ").trim().length,90);return Math.max(1,Math.min(2,Math.ceil(len/cpl)))}
@@ -682,10 +683,6 @@ function applyTitle(){
   document.body.classList.toggle("nohint",!!G.nohint);
 }
 function setHint(show){G.nohint=!show;save();applyTitle();stEl.querySelector("#sHint").checked=show}
-document.addEventListener("keydown",function(e){
-  if(e.key!=="F6")return;e.preventDefault();setHint(!!G.nohint);
-  say(G.nohint?"Пояснение скрыто · F6 — вернуть":"Пояснение показано",1800);
-});
 function addType(name){
   name=name.trim().slice(0,40);if(!name)return null;
   if(!G.cats)G.cats=[];
@@ -739,7 +736,7 @@ var BGS=[
   {id:"#10231b",name:"Тёмный лес"}
 ];
 var stEl=document.createElement("div");stEl.className="modal";
-stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Заголовок</h4><input type="text" class="tx1" id="sTitle" maxlength="60" placeholder="Дерево веток" spellcheck="false"><label class="tg">Пояснение управления (F6)<input type="checkbox" id="sHint"></label><h4>Типы веток</h4><div id="sTypes"></div><div class="tr"><input type="text" id="sNewT" maxlength="40" placeholder="Новый тип, например «магия»" spellcheck="false"><button class="btn" id="sAddT">Добавить</button></div><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><h4>Управление</h4><label class="tg">Колесо мыши<select class="btn" data-c="wheel"><option value="zoom">Масштаб</option><option value="pan">Прокрутка поля</option></select></label><label class="tg">ЛКМ по пустому полю<select class="btn" data-c="lmb"><option value="pan">Двигать поле</option><option value="select">Выделять рамкой</option></select></label><label class="tg">Удаление щелчком<select class="btn" data-c="mod"><option value="ctrl">Ctrl + ЛКМ</option><option value="alt">Alt + ЛКМ</option></select></label><label class="tg">Описание ветки<button type="button" class="btn" data-k="keyDesc"></button></label><label class="tg">Текст по центру<button type="button" class="btn" data-k="keyCenter"></button></label><label class="tg">Удалить выделенное<button type="button" class="btn" data-k="keyDel"></button></label><button class="btn" id="sCtlDef">Управление по умолчанию</button><div class="mr"><button class="btn sok">Готово</button></div></div>';
+stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Заголовок</h4><input type="text" class="tx1" id="sTitle" maxlength="60" placeholder="Дерево веток" spellcheck="false"><label class="tg">Пояснение управления (<span id="sHintK"></span>)<input type="checkbox" id="sHint"></label><h4>Типы веток</h4><div id="sTypes"></div><div class="tr"><input type="text" id="sNewT" maxlength="40" placeholder="Новый тип, например «магия»" spellcheck="false"><button class="btn" id="sAddT">Добавить</button></div><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><h4>Управление</h4><label class="tg">Колесо мыши<select class="btn" data-c="wheel"><option value="zoom">Масштаб</option><option value="pan">Прокрутка поля</option></select></label><label class="tg">ЛКМ по пустому полю<select class="btn" data-c="lmb"><option value="pan">Двигать поле</option><option value="select">Выделять рамкой</option></select></label><label class="tg">Удаление щелчком<select class="btn" data-c="mod"><option value="ctrl">Ctrl + ЛКМ</option><option value="alt">Alt + ЛКМ</option></select></label><label class="tg">Двигать ветку без детей<select class="btn" data-c="single"><option value="shift">Shift + перетаскивание</option><option value="alt">Alt + перетаскивание</option><option value="none">Просто перетаскивание (с детьми — Shift)</option></select></label><label class="tg">Текст по центру мышью<select class="btn" data-c="center"><option value="shift">Shift + ПКМ по ветке</option><option value="alt">Alt + ПКМ по ветке</option><option value="off">Выключено</option></select></label><h4>Клавиши и сочетания</h4><p>Нажмите на кнопку, затем нужную клавишу или сочетание (например Ctrl + Shift + K). Esc — отмена. Клавиши учитываются по положению на клавиатуре, раскладка не важна. Esc в играх управления остаётся закреплён.</p><div id="sKeys"></div><button class="btn" id="sCtlDef">Управление по умолчанию</button><div class="mr"><button class="btn sok">Готово</button></div></div>';
 document.body.appendChild(stEl);
 var THEME0=document.documentElement.getAttribute("data-theme");
 function applyBg(){
@@ -892,15 +889,7 @@ dq(".la").onclick=function(){
   dq(".lu").value="";dq(".ln").value="";dq(".lr").classList.remove("on");save();renderAtt();render();
 };
 dq(".pc").onclick=closeDetails;
-document.addEventListener("keydown",function(e){
-  if(e.key==="Escape"&&dn){closeDetails();return}
-  if(e.code===CTL.keyDesc&&hov&&!dn&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-    var ae=document.activeElement;
-    if(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT"))return;
-    if(document.querySelector(".modal.on"))return;
-    e.preventDefault();openDetails(hov);
-  }
-});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&dn)closeDetails()});
 function polyMid(p){var tot=0,i,seg=[];for(i=0;i<p.length-1;i++){var l=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);seg.push(l);tot+=l}var h=tot/2;for(i=0;i<seg.length;i++){if(h<=seg[i]){var t=seg[i]?h/seg[i]:0;return[p[i][0]+(p[i+1][0]-p[i][0])*t,p[i][1]+(p[i+1][1]-p[i][1])*t]}h-=seg[i]}return p[0]}
 function editLabel(e){modal({title:"Подпись линии",text:"Короткий текст на линии, например «создают» или «ведёт в». Пусто — без подписи.",ta:1,value:e[4]||"",ph:"подпись",btns:[{l:"Сохранить",f:function(ta){e[4]=ta.value.trim();save();render()}},{l:"Отмена",f:function(){}}]})}
 function goPin(p){var c=G.cam,r=wrap.getBoundingClientRect();animCam();c.z=Math.min(MAXZ,Math.max(MINZ,p.k||c.z));c.x=r.width/2-p.x*c.z;c.y=r.height/3-p.y*c.z;applyCam();save()}
@@ -1111,12 +1100,8 @@ function endMq(e){
 document.addEventListener("keydown",function(e){
   var ae=document.activeElement;
   if(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT")||document.querySelector(".modal.on"))return;
-  if((e.code===CTL.keyDel||CTL.keyDel==="Delete"&&e.code==="Backspace")&&selIds().length){e.preventDefault();delSel()}
+
   if(e.key==="Escape"&&selIds().length){clearSel();render()}
-});
-document.addEventListener("keydown",function(e){
-  var ae=document.activeElement;
-  if(e.code===CTL.keyCenter&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&hov&&!(ae&&(ae.isContentEditable||ae.tagName==="TEXTAREA"||ae.tagName==="INPUT"))&&!document.querySelector(".modal.on")){hov.ac=!hov.ac;save();render()}
 });
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"){hideMenu();if(connecting)endConnect()}
@@ -1169,7 +1154,7 @@ function mkEl(n){
   t.onblur=function(){t.contentEditable="false";n.t=t.textContent.trim()||"Ветка";t.textContent=n.t;save()};
   t.onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();t.blur()}};
   function edit(){t.contentEditable="true";t.focus();getSelection().selectAllChildren(t)}
-  el.addEventListener("mouseenter",function(){hov=n});el.addEventListener("mouseleave",function(){if(hov===n)hov=null});
+  el.edit=edit;el.addEventListener("mouseenter",function(){hov=n});el.addEventListener("mouseleave",function(){if(hov===n)hov=null});
   el.addEventListener("dblclick",function(e){if(!e.target.closest(".a,.pt,.rs,.dsc"))openDetails(n)});
   el.querySelector(".ok").onclick=function(){toggleDone(n)};
   el.querySelector(".ad").onclick=function(){addChild(n)};
@@ -1177,7 +1162,7 @@ function mkEl(n){
   el.querySelector(".rm").onclick=function(){removeNode(n)};
   el.addEventListener("contextmenu",function(e){
     e.preventDefault();e.stopPropagation();if(connecting){endConnect();return}
-    if(e.shiftKey){hideMenu();var tg=sel[n.id]?selIds().map(byId):[n],v=!n.ac;tg.forEach(function(m){m.ac=v});save();render();return}
+    if(modOn(CTL.center,e)){hideMenu();var tg=sel[n.id]?selIds().map(byId):[n],v=!n.ac;tg.forEach(function(m){m.ac=v});save();render();return}
     if(sel[n.id]&&selIds().length>1){showMenu(e,groupItems());return}
     var it=[
       {i:"＋",l:"Добавить дочернюю ветку",f:function(){addChild(n)}},
@@ -1211,7 +1196,7 @@ function mkEl(n){
     else{
       if(!sel[n.id]&&selIds().length){clearSel();render()}
       var base=sel[n.id]?selIds():[n.id],set={};
-      var T=buildTree();base.forEach(function(id){set[id]=1;if(!e.shiftKey)treeDesc(id,T).forEach(function(k){set[k]=1})});
+      var T=buildTree();base.forEach(function(id){set[id]=1;if(withKids(e))treeDesc(id,T).forEach(function(k){set[k]=1})});
       group=Object.keys(set).map(function(k){var m=byId(+k);return{n:m,x:m.x,y:m.y}});
     }
     el.setPointerCapture(e.pointerId);
@@ -1431,25 +1416,92 @@ function doReset(){
   var dv=G.dev,bg=G.bg,sn=G.snap,nh0=G.nohint;els={};links={};G=def();G.dev=dv;G.bg=bg;G.snap=sn;G.nohint=nh0;animCam();applyCam();save();render();
 };
 /* ---------- настройка управления ---------- */
-function setCtl(k,v){CTL[k]=v;try{localStorage.setItem("tw-ctl",JSON.stringify(CTL))}catch(e){}renderCtl()}
+var MN={ctrl:"Ctrl",alt:"Alt",shift:"Shift"},KN={Equal:"=",Minus:"−",Comma:",",Period:".",Slash:"/",Space:"Пробел",Backspace:"⌫",Delete:"Del",Escape:"Esc",ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→"};
+function pretty(c){return c?c.split("+").map(function(p){return KN[p]||p.replace(/^Key|^Digit/,"").replace(/^Numpad/,"Num ")}).join(" + "):"—"}
+function modOn(v,e){return v==="shift"?e.shiftKey:v==="alt"?e.altKey:v==="ctrl"?e.ctrlKey||e.metaKey:false}
+function withKids(e){return CTL.single==="none"?e.shiftKey:!modOn(CTL.single,e)}
 function delMod(e){return CTL.mod==="alt"?e.altKey:e.ctrlKey||e.metaKey}
-var waitKey=null;
+function curPt(){var r=wrap.getBoundingClientRect(),m=curPt.m;if(!m||m.x<r.left||m.x>r.right||m.y<r.top||m.y>r.bottom)m={x:r.left+r.width/2,y:r.top+r.height/2};return stagePt({clientX:m.x,clientY:m.y})}
+document.addEventListener("pointermove",function(e){if(e.pointerType==="mouse")curPt.m={x:e.clientX,y:e.clientY}},true);
+function click_(id){document.getElementById(id).click()}
+/* все действия, которым можно назначить клавишу: d — по умолчанию, al — запасные клавиши, f вернёт false, если ничего не сделал */
+var ACT=[
+{g:"Ветка под курсором",id:"keyDesc",l:"Описание и файлы",d:"KeyD",f:function(){if(!hov||dn)return false;openDetails(hov)}},
+{g:"Ветка под курсором",id:"keyRename",l:"Переименовать",d:"F2",f:function(){var el=hov&&els[hov.id];if(!el||!el.edit)return false;el.edit()}},
+{g:"Ветка под курсором",id:"keyCenter",l:"Текст по центру",d:"KeyC",f:function(){if(!hov)return false;hov.ac=!hov.ac;save();render()}},
+{g:"Ветка под курсором",id:"keyDone",l:"Отметить сделанной",d:"KeyX",f:function(){if(!hov)return false;toggleDone(hov)}},
+{g:"Ветка под курсором",id:"keyAddChild",l:"Добавить дочернюю ветку",d:"KeyA",f:function(){if(!hov)return false;addChild(hov)}},
+{g:"Ветка под курсором",id:"keyFold",l:"Свернуть / развернуть",d:"KeyE",f:function(){if(!hov)return false;hov.o=!hov.o;save();render()}},
+{g:"Ветка под курсором",id:"keyLink",l:"Соединить с…",d:"KeyL",f:function(){if(!hov)return false;startConnect(hov)}},
+{g:"Ветка под курсором",id:"keyRemove",l:"Удалить ветку",d:"Shift+Delete",f:function(){if(!hov)return false;var n=hov;hov=null;removeNode(n)}},
+{g:"Поле",id:"keyNew",l:"Новая ветка у курсора",d:"KeyN",f:function(){var p=curPt();addNode(p.x-W/2,p.y-H/2,null)}},
+{g:"Поле",id:"keyPin",l:"Новая метка у курсора",d:"KeyP",f:function(){var p=curPt();addPin(p.x,p.y)}},
+{g:"Поле",id:"keyFit",l:"Показать всё",d:"KeyF",f:function(){fit()}},
+{g:"Поле",id:"keyZoomIn",l:"Приблизить",d:"Equal",al:["NumpadAdd","Shift+Equal"],rep:1,f:function(){click_("zin")}},
+{g:"Поле",id:"keyZoomOut",l:"Отдалить",d:"Minus",al:["NumpadSubtract"],rep:1,f:function(){click_("zout")}},
+{g:"Поле",id:"keyZoom1",l:"Масштаб 100%",d:"Digit0",al:["Numpad0"],f:function(){click_("zl")}},
+{g:"Выделение",id:"keySelAll",l:"Выделить все ветки",d:"Ctrl+KeyA",f:function(){sel={};G.nodes.forEach(function(n){if(els[n.id])sel[n.id]=1});render()}},
+{g:"Выделение",id:"keySelMode",l:"Режим выделения рамкой",d:"KeyS",f:function(){click_("sm")}},
+{g:"Выделение",id:"keyDel",l:"Удалить выделенное",d:"Delete",al:["Backspace"],f:function(){if(!selIds().length)return false;delSel()}},
+{g:"Прочее",id:"keySettings",l:"Открыть настройки",d:"KeyO",f:function(){openSettings()}},
+{g:"Прочее",id:"keyHint",l:"Пояснение управления",d:"F6",any:1,f:function(){setHint(!!G.nohint);say(G.nohint?"Пояснение скрыто · "+pretty(CTL.keyHint)+" — вернуть":"Пояснение показано",1800)}}
+];
+ACT.forEach(function(a){CTLDEF[a.id]=a.d;if(CTL[a.id]===undefined)CTL[a.id]=a.d});
+function binds(a){var b=CTL[a.id]?[CTL[a.id]]:[];return CTL[a.id]===a.d&&a.al?b.concat(a.al):b}
+function setCtl(k,v){CTL[k]=v;try{localStorage.setItem("tw-ctl",JSON.stringify(CTL))}catch(e){}renderCtl();updateHints()}
+function hintText(){
+  var p=[];if(CTL.center!=="off")p.push(MN[CTL.center]+"+ПКМ");if(CTL.keyCenter)p.push("клавиша "+pretty(CTL.keyCenter)+" над веткой");
+  return "СКМ (колёсико зажать) или ЛКМ по пустому — двигать поле · колесо — масштаб · ПКМ рамкой — выделить группу · "+(CTL.single==="none"?"ветка двигается одна (Shift — с детьми)":"ветка двигается с детьми ("+MN[CTL.single]+" — одна)")+" · угол ветки — размер · "+MN[CTL.mod]+"+ЛКМ — удалить · точки по краям ветки — соединять, кружки на концах линии — переносить · ПКМ — меню"+(p.length?" · "+p.join(" или ")+" — текст по центру":"");
+}
+function updateHints(){var h=document.querySelector(".hint:not(.hm)"),k=stq("#sHintK");if(h)h.textContent=hintText();if(k)k.textContent=pretty(CTL.keyHint)}
+/* запись сочетания: клик по кнопке → нажать клавишу или сочетание → сохранить */
+var rec=null,recPrev="",RMOD=/^(Control|Shift|Alt|Meta)(Left|Right)$/;
+function modsOf(e){return(e.ctrlKey||e.metaKey?"Ctrl+":"")+(e.altKey?"Alt+":"")+(e.shiftKey?"Shift+":"")}
+function comboOf(e){return modsOf(e)+e.code}
+function stopRec(){if(!rec)return;rec=null;recPrev="";renderCtl()}
+function ib(t,title,fn,off,parent){var b=document.createElement("button");b.type="button";b.className="btn ib2";b.textContent=t;b.title=title;b.disabled=!!off;b.onclick=fn;parent.appendChild(b)}
 function renderCtl(){
   stEl.querySelectorAll("[data-c]").forEach(function(s){s.value=CTL[s.dataset.c]});
-  stEl.querySelectorAll("[data-k]").forEach(function(b){b.textContent=waitKey===b.dataset.k?"Нажмите клавишу…":CTL[b.dataset.k].replace(/^Key|^Digit/,"")});
+  var box=stq("#sKeys"),g="";box.textContent="";
+  ACT.forEach(function(a){
+    if(a.g!==g){g=a.g;var h=document.createElement("div");h.className="kg";h.textContent=g;box.appendChild(h)}
+    var r=document.createElement("div"),l=document.createElement("span"),b=document.createElement("button"),on=rec===a.id;
+    r.className="kr";l.className="kl";l.textContent=a.l;
+    b.type="button";b.className="btn kb"+(on?" rec":"");
+    b.textContent=on?(recPrev?recPrev.split("+").filter(Boolean).join(" + ")+" + …":"Нажмите сочетание…"):pretty(CTL[a.id]);
+    b.onclick=function(){rec=on?null:a.id;recPrev="";renderCtl()};
+    r.appendChild(l);r.appendChild(b);
+    ib("✕","Снять назначение",function(){setCtl(a.id,"")},!CTL[a.id],r);
+    ib("↺","По умолчанию: "+pretty(a.d),function(){var o=ACT.filter(function(x){return x!==a&&binds(x).indexOf(a.d)>=0})[0];if(o){say("По умолчанию занято: «"+o.l+"»",2400);return}setCtl(a.id,a.d)},CTL[a.id]===a.d,r);
+    box.appendChild(r);
+  });
 }
-stEl.querySelectorAll("[data-c]").forEach(function(s){s.onchange=function(){setCtl(s.dataset.c,s.value)}});
-stEl.querySelectorAll("[data-k]").forEach(function(b){b.onclick=function(){waitKey=b.dataset.k;renderCtl()}});
-stq("#sCtlDef").onclick=function(){CTL=Object.assign({},CTLDEF);setCtl("wheel","zoom")};
+stEl.querySelectorAll("[data-c]").forEach(function(s){s.onchange=function(){
+  var k=s.dataset.c,v=s.value;
+  if((k==="mod"&&v===CTL.single)||(k==="single"&&v===CTL.mod)){say("Эта клавиша уже занята: удаление щелчком или перетаскивание",2600);s.value=CTL[k];return}
+  setCtl(k,v)}});
+stq("#sCtlDef").onclick=function(){rec=null;recPrev="";CTL=Object.assign({},CTLDEF);setCtl("wheel","zoom")};
+stEl.addEventListener("pointerdown",function(e){if(rec&&!e.target.closest(".kb"))stopRec()},true);
 document.addEventListener("keydown",function(e){
-  if(!waitKey)return;e.preventDefault();e.stopImmediatePropagation();
-  var k=waitKey;waitKey=null;
-  var busy=["keyDesc","keyCenter","keyDel"].some(function(x){return x!==k&&CTL[x]===e.code});
-  if(e.code==="Escape"){renderCtl()}
-  else if(busy||/^(Control|Shift|Alt|Meta|F6|Tab)/.test(e.code)){say("Эта клавиша занята",1800);renderCtl()}
-  else setCtl(k,e.code);
+  if(rec){
+    e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
+    if(RMOD.test(e.code)){recPrev=modsOf(e);renderCtl();return}
+    var c=comboOf(e),m=modsOf(e),a=ACT.filter(function(x){return x.id===rec})[0];
+    if(e.code==="Escape"&&!m){stopRec();return}
+    if((e.code==="Tab"&&!m)||/^Ctrl\+(KeyW|KeyT|KeyN|KeyQ|Tab)$/.test(c)){say("Это сочетание зарезервировано браузером",2200);return}
+    var o=ACT.filter(function(x){return x.id!==rec&&binds(x).indexOf(c)>=0})[0];
+    if(o){say("Уже занято: «"+o.l+"»",2400);return}
+    rec=null;recPrev="";setCtl(a.id,c);say(a.l+": "+pretty(c),1600);return;
+  }
+  var c2=comboOf(e),act=null;
+  ACT.some(function(x){if(binds(x).indexOf(c2)>=0){act=x;return true}});
+  if(!act||(e.repeat&&!act.rep))return;
+  var ae=document.activeElement,typing=ae&&(ae.isContentEditable||/^(TEXTAREA|INPUT|SELECT)$/.test(ae.tagName));
+  if((typing||document.querySelector(".modal.on"))&&!(act.any&&/^F\d+$/.test(e.code)))return;
+  if(act.f()!==false)e.preventDefault();
 },true);
-renderCtl();
+document.addEventListener("keyup",function(e){if(rec&&RMOD.test(e.code)){recPrev=modsOf(e);renderCtl()}},true);
+renderCtl();updateHints();
 
 /* ---------- аккаунт и мои холсты ---------- */
 var ACC=null;try{ACC=JSON.parse(localStorage.getItem("tw-acc"))}catch(e){}
