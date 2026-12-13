@@ -279,7 +279,7 @@ if(!G.cam)G.cam={x:60,y:60,z:1};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}if(window.cloudTouch)cloudTouch()}
 var wrap=document.getElementById("wrap"),stage=document.getElementById("stage"),svg=document.getElementById("svg"),
     menuEl=document.getElementById("menu"),toast=document.getElementById("toast"),zl=document.getElementById("zl"),
-    els={},links={},connecting=null,cside=null,cdrag=null,tmp=null,pan=null,NS="http://www.w3.org/2000/svg";
+    els={},links={},connecting=null,cside=null,cst=null,cdrag=null,tmp=null,pan=null,NS="http://www.w3.org/2000/svg";
 function color(d){return"hsl("+((d*58+215)%360)+",85%,62%)"}
 function nodeColor(n,D){var c=n.ty&&G.cats&&G.cats.filter(function(x){return x.id===n.ty})[0];return c?c.color:color(D[n.id])}
 function byId(id){return G.nodes.filter(function(n){return n.id===id})[0]}
@@ -365,20 +365,20 @@ function removeNode(n){
   },220);
 }
 function delEdge(a,b){G.edges=G.edges.filter(function(x){return!(x[0]===a&&x[1]===b)});save();render()}
-function startConnect(n,side,ev){
-  connecting=n;cside=side||null;cdrag=ev?{x:ev.clientX,y:ev.clientY}:null;stage.classList.add("conn");
+function startConnect(n,side,ev,t){
+  connecting=n;cside=side||null;cst=t||null;cdrag=ev?{x:ev.clientX,y:ev.clientY}:null;stage.classList.add("conn");
   tmp=document.createElementNS(NS,"path");tmp.setAttribute("class","tmp");svg.appendChild(tmp);
   say("Нажмите на ветку, чтобы соединить · Esc — отмена");render();
 }
 function endConnect(){
-  connecting=null;cside=null;cdrag=null;stage.classList.remove("conn");if(tmp){tmp.remove();tmp=null}unsay();render();
+  connecting=null;cside=null;cst=null;cdrag=null;stage.classList.remove("conn");if(tmp){tmp.remove();tmp=null}unsay();render();
 }
-function connectTo(n,side){
+function connectTo(n,side,t){
   var a=connecting;
   if(n!==a){
     var dup=G.edges.some(function(e){return(e[0]===a.id&&e[1]===n.id)||(e[0]===n.id&&e[1]===a.id)});
     if(dup){endConnect();say("Эти ветки уже соединены",1800);return}
-    var sa=cside||nearSide(a,{x:n.x+nw(n)/2,y:n.y+nh(n)/2});G.edges.push([a.id,n.id,sa,side||opp(sa)]);save();
+    var sa=cside||nearSide(a,{x:n.x+nw(n)/2,y:n.y+nh(n)/2});var ne=[a.id,n.id,sa,side||opp(sa)];setT(ne,6,cside?cst:null);setT(ne,7,t);G.edges.push(ne);save();
   }
   endConnect();
 }
@@ -413,7 +413,7 @@ function normalize(){
   });
   G.edges.forEach(function(e){
     if(d[e[0]]===undefined||d[e[1]]===undefined)return;
-    if(d[e[0]]>d[e[1]]){var a=e[0],sa=e[2]||"r",sb=e[3]||"l";e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;flip(e);changed=true}
+    if(d[e[0]]>d[e[1]]){swapEnds(e);changed=true}
   });
   return changed;
 }
@@ -422,7 +422,46 @@ function makeRoot(n){
   n.root=true;save();render();say("«"+n.t+"» — главная ветка, всё остальное ей младше",2500);
 }
 function opp(s){return{r:"l",l:"r",t:"b",b:"t"}[s]}
-function anchor(n,s){var w=nw(n),h=nh(n);return s==="l"?[n.x,n.y+h/2]:s==="t"?[n.x+w/2,n.y]:s==="b"?[n.x+w/2,n.y+h]:[n.x+w,n.y+h/2]}
+/* радиусы углов узла по формам: [верх-лево, верх-право, низ-право, низ-лево] */
+function cornersOf(n){var h=n.sh;return h==="rect"?[3,3,3,3]:h==="leaf"?[26,4,26,4]:h==="pill"?[999,999,999,999]:[14,14,14,14]}
+/* точка на настоящей границе узла: сторона s (l/r/t/b) и доля t вдоль неё; скруглённые углы учитываются */
+function borderPt(n,s,t){
+  var w=nw(n),h=nh(n),x=n.x,y=n.y;
+  if(n.sh==="circle"){
+    var cx=x+w/2,cy=y+h/2,ra=w/2,rb=h/2;
+    if(s==="l"||s==="r"){var dy=(t-.5)*h,dx=ra*Math.sqrt(Math.max(0,1-(dy/rb)*(dy/rb)));return[cx+(s==="r"?dx:-dx),y+t*h]}
+    var ex=(t-.5)*w,ey=rb*Math.sqrt(Math.max(0,1-(ex/ra)*(ex/ra)));return[x+t*w,cy+(s==="b"?ey:-ey)];
+  }
+  var m=Math.min(w,h)/2,R=cornersOf(n).map(function(r){return Math.min(r,m)});
+  function ins(u,len,r0,r1){
+    var i=0,k;
+    if(r0>0&&u<r0){k=r0-u;i=Math.max(i,r0-Math.sqrt(Math.max(0,r0*r0-k*k)))}
+    if(r1>0&&u>len-r1){k=u-(len-r1);i=Math.max(i,r1-Math.sqrt(Math.max(0,r1*r1-k*k)))}
+    return i;
+  }
+  if(s==="l"||s==="r"){var u=t*h;return s==="l"?[x+ins(u,h,R[0],R[3]),y+u]:[x+w-ins(u,h,R[1],R[2]),y+u]}
+  var v=t*w;return s==="t"?[x+v,y+ins(v,w,R[0],R[1])]:[x+v,y+h-ins(v,w,R[3],R[2])];
+}
+function anchor(n,s,t){return borderPt(n,s,t==null?.5:t)}
+/* доля вдоль стороны s для точки p (в координатах поля); у середины прилипает к .5 */
+function alongT(n,s,p){
+  var hz=s==="l"||s==="r",len=hz?nh(n):nw(n),t=(hz?p.y-n.y:p.x-n.x)/len;
+  t=Math.max(.04,Math.min(.96,t));
+  return Math.abs(t-.5)*len<8?.5:Math.round(t*1000)/1000;
+}
+/* куда попал указатель: на готовую точку (.pt) или в любое место границы узла */
+function spot(n,el,p){
+  var pt=el&&el.closest&&el.closest(".pt");
+  if(pt&&pt.dataset.s)return{s:pt.dataset.s,t:pt.dataset.t?+pt.dataset.t:.5};
+  var s=nearSide(n,p);return{s:s,t:alongT(n,s,p)};
+}
+function setT(e,i,t){if(t==null||t===.5){if(e.length>i)e[i]=null}else e[i]=t}
+function swapEnds(e){
+  var a=e[0],sa=e[2]||"r",sb=e[3]||"l",t6=e[6],t7=e[7];
+  e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;
+  if(t6!=null||t7!=null){e[6]=t7;e[7]=t6}
+  flip(e);
+}
 function curveS(p1,s1,p2,s2){
   var k=Math.max(40,Math.hypot(p2[0]-p1[0],p2[1]-p1[1])/3),a=NRM[s1],b=s2?NRM[s2]:[0,0];
   return"M"+p1[0]+","+p1[1]+" C"+(p1[0]+a[0]*k)+","+(p1[1]+a[1]*k)+" "+(p2[0]+b[0]*k)+","+(p2[1]+b[1]*k)+" "+p2[0]+","+p2[1];
@@ -555,18 +594,18 @@ function makeHandles(L,e){
     c.addEventListener("pointerdown",function(ev){
       if(ev.button!==0)return;ev.preventDefault();ev.stopPropagation();hideMenu();
       if(delMod(ev)){delEdge(e[0],e[1]);return}
-      var fn=byId(end===0?e[1]:e[0]),fs=end===0?(e[3]||"l"):(e[2]||"r"),t2=document.createElementNS(NS,"path");
+      var fn=byId(end===0?e[1]:e[0]),fs=end===0?(e[3]||"l"):(e[2]||"r"),ft=end===0?e[7]:e[6],t2=document.createElementNS(NS,"path");
       t2.setAttribute("class","tmp");svg.appendChild(t2);c.setPointerCapture(ev.pointerId);
-      c.onpointermove=function(m){var p=stagePt(m);t2.setAttribute("d",curveS(anchor(fn,fs),fs,[p.x,p.y],null))};
+      c.onpointermove=function(m){var p=stagePt(m);t2.setAttribute("d",curveS(anchor(fn,fs,ft),fs,[p.x,p.y],null))};
       c.onpointerup=function(u){
         c.onpointermove=c.onpointerup=null;t2.remove();
         var el=document.elementFromPoint(u.clientX,u.clientY),nd=el&&el.closest(".nd"),tn=null;
         for(var k in els)if(els[k]===nd)tn=byId(+k);
         if(!tn||tn===fn)return;
-        var pt=el.closest(".pt"),s=pt?pt.dataset.s:nearSide(tn,stagePt(u));
+        var sp=spot(tn,el,stagePt(u)),s=sp.s;
         var o0=end===0?tn.id:e[0],o1=end===1?tn.id:e[1];
         if(G.edges.some(function(x){return x!==e&&x[0]===o0&&x[1]===o1})){say("Эти ветки уже соединены",1800);return}
-        delete e[5];if(end===0){e[0]=tn.id;e[2]=s}else{e[1]=tn.id;e[3]=s}
+        delete e[5];if(end===0){e[0]=tn.id;e[2]=s;setT(e,6,sp.t)}else{e[1]=tn.id;e[3]=s;setT(e,7,sp.t)}
         save();render();
       };
     });
@@ -577,7 +616,7 @@ document.addEventListener("pointerup",function(e){
   if(Math.hypot(e.clientX-cdrag.x,e.clientY-cdrag.y)<8){cdrag=null;return}
   var el=document.elementFromPoint(e.clientX,e.clientY),nd=el&&el.closest(".nd"),tn=null;
   for(var k in els)if(els[k]===nd)tn=byId(+k);
-  if(tn&&tn!==connecting){var pt=el.closest(".pt");connectTo(tn,pt?pt.dataset.s:nearSide(tn,stagePt(e)))}else endConnect();
+  if(tn&&tn!==connecting){var sp=spot(tn,el,stagePt(e));connectTo(tn,sp.s,sp.t)}else endConnect();
 });
 
 var SHAPES=[["","Скруглённый"],["rect","Прямоугольный"],["pill","Капсула"],["circle","Круг"],["leaf","Лист"]];
@@ -1047,8 +1086,9 @@ peq(".pd").onclick=function(){if(peCur)delPin(peCur)};
 peq(".pok").onclick=closePinEditor;
 peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEditor()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
-var VERSION="0.7.0",YEAR="2026";
+var VERSION="0.8.0",YEAR="2026";
 var CHANGELOG=[
+ {v:"0.8.0",d:"13.12.2026",i:["Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Конец готовой линии можно перетащить в любое место границы, в том числе на том же узле"]},
  {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений, разработчики (с Discord) и раздел «Поддержка» в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
  {v:"0.6.0",d:"",i:["Метки на поле: видимые, с названием и цветом, перетаскиваются","Кнопка «Метки» в углу: список, переход к метке и удаление","ПКМ на пустом месте: «Новый узел» и «Новая метка»"]},
  {v:"0.5.0",d:"",i:["Описание узла видно на карточке, редактирование в боковой панели","Вложения: файлы и ссылки","Типы узлов с цветами, подписи на линиях"]},
@@ -1217,7 +1257,7 @@ wrap.addEventListener("pointermove",function(e){
   if(mq){if(!mq.moved&&Math.hypot(e.clientX-mq.x,e.clientY-mq.y)<5)return;mq.moved=true;updateMarq(e);return}
   if(pan){G.cam.x=pan.cx+e.clientX-pan.x;G.cam.y=pan.cy+e.clientY-pan.y;applyCam();if(Math.hypot(e.clientX-pan.x,e.clientY-pan.y)>4)pan.m=1}
   if(!connecting||!tmp)return;var p=stagePt(e),s=cside||nearSide(connecting,p);
-  tmp.setAttribute("d",curveS(anchor(connecting,s),s,[p.x,p.y],null));
+  tmp.setAttribute("d",curveS(anchor(connecting,s,cside?cst:null),s,[p.x,p.y],null));
 });
 function endPan(e){
   if(pan){var p=pan;pan=null;wrap.classList.remove("pan");save();if(!p.m&&p.b===2&&e.type==="pointerup"){handledRC=true;setTimeout(function(){handledRC=false},80);canvasMenu(e)}if(!p.m&&p.b===0){clearActs();if(selIds().length){clearSel();render()}}}
@@ -1228,12 +1268,23 @@ wrap.addEventListener("pointerup",endPan);wrap.addEventListener("pointercancel",
 /* ---------- узлы ---------- */
 function mkEl(n){
   var el=document.createElement("div");el.className="nd";
-  el.innerHTML='<div class="in"><div class="tx"><span class="t" contenteditable="false" spellcheck="false"></span><span class="sub"></span></div><span class="acts"><button class="a ok" title="Сделано">✓</button><button class="a ad" title="Добавить">+</button><button class="a co" title="Свернуть">−</button><button class="a rm" title="Удалить">×</button></span></div><span class="rs" title="Размер"></span><span class="pt r" data-s="r"></span><span class="pt l" data-s="l"></span><span class="pt t" data-s="t"></span><span class="pt b" data-s="b"></span>';
+  el.innerHTML='<div class="in"><div class="tx"><span class="t" contenteditable="false" spellcheck="false"></span><span class="sub"></span></div><span class="acts"><button class="a ok" title="Сделано">✓</button><button class="a ad" title="Добавить">+</button><button class="a co" title="Свернуть">−</button><button class="a rm" title="Удалить">×</button></span></div><span class="rs" title="Размер"></span><span class="pt r" data-s="r"></span><span class="pt l" data-s="l"></span><span class="pt t" data-s="t"></span><span class="pt b" data-s="b"></span><span class="pt pg" data-s="r" style="display:none"></span>';
   var t=el.querySelector(".t");
   t.onblur=function(){t.contentEditable="false";n.t=t.textContent.trim()||"Ветка";t.textContent=n.t;save()};
   t.onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();t.blur()}};
   function edit(){t.contentEditable="true";t.focus();getSelection().selectAllChildren(t)}
-  el.edit=edit;el.addEventListener("mouseenter",function(){hov=n});el.addEventListener("mouseleave",function(){if(hov===n)hov=null});
+  el.edit=edit;el.addEventListener("mouseenter",function(){hov=n});
+  var gh=el.querySelector(".pg");
+  function ghHide(){gh.style.display="none"}
+  el.addEventListener("pointermove",function(e){
+    if(e.pointerType!=="mouse"||down||moving||e.target.closest(".a,.rs,.dsc"))return ghHide();
+    var p=stagePt(e),s=nearSide(n,p),t=alongT(n,s,p);
+    if(t===.5||((s==="r"||s==="b")&&t>.9))return ghHide();
+    var b=borderPt(n,s,t);
+    if(Math.hypot(p.x-b[0],p.y-b[1])>8)return ghHide();
+    gh.style.left=(b[0]-n.x)+"px";gh.style.top=(b[1]-n.y)+"px";gh.dataset.s=s;gh.dataset.t=t;gh.style.display="block";
+  });
+  el.addEventListener("pointerleave",ghHide);el.addEventListener("mouseleave",function(){if(hov===n)hov=null});
   el.addEventListener("dblclick",function(e){if(!e.target.closest(".a,.pt,.rs,.dsc"))openDetails(n)});
   el.querySelector(".ok").onclick=function(){toggleDone(n)};
   el.querySelector(".ad").onclick=function(){addChild(n)};
@@ -1266,8 +1317,8 @@ function mkEl(n){
     if(e.button!==0)return;
     if(delMod(e)){e.preventDefault();e.stopPropagation();hideMenu();removeNode(n);return}
     var pt=e.target.closest(".pt");
-    if(connecting){e.preventDefault();connectTo(n,pt?pt.dataset.s:nearSide(n,stagePt(e)));return}
-    if(pt){e.preventDefault();e.stopPropagation();hideMenu();startConnect(n,pt.dataset.s,e);return}
+    if(connecting){e.preventDefault();var sp=spot(n,e.target,stagePt(e));connectTo(n,sp.s,sp.t);return}
+    if(pt){e.preventDefault();e.stopPropagation();hideMenu();startConnect(n,pt.dataset.s,e,pt.dataset.t?+pt.dataset.t:null);return}
     if(e.target.closest(".a")||e.target.closest(".dsc")||document.activeElement===t)return;
     down=true;moving=false;ptype=e.pointerType;activeUp=up;onT=!!e.target.closest(".t");sx=e.clientX;sy=e.clientY;
     mode=e.target.closest(".rs")?"rs":"mv";
@@ -1346,11 +1397,11 @@ function render(focusId){
       });
       L.h.addEventListener("contextmenu",function(ev){
         ev.preventDefault();ev.stopPropagation();
-        showMenu(ev,[{i:"✎",l:"Подпись…",f:function(){editLabel(e)}},{i:"⇅",l:"Развернуть стрелку",f:function(){var a=e[0],sa=e[2]||"r",sb=e[3]||"l";e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;flip(e);save();render()}},{i:"↺",l:"Сбросить изгибы",f:function(){delete e[5];save();render()}},{i:"✂",l:"Разорвать связь",d:1,f:function(){delEdge(e[0],e[1])}}]);
+        showMenu(ev,[{i:"✎",l:"Подпись…",f:function(){editLabel(e)}},{i:"⇅",l:"Развернуть стрелку",f:function(){swapEnds(e);save();render()}},{i:"↺",l:"Сбросить изгибы",f:function(){delete e[5];save();render()}},{i:"✂",l:"Разорвать связь",d:1,f:function(){delEdge(e[0],e[1])}}]);
       });
       svg.insertBefore(L.v,svg.firstChild);svg.appendChild(L.h);svg.appendChild(L.c0);svg.appendChild(L.c1);svg.appendChild(L.ar);L.bp=document.createElementNS(NS,"g");svg.appendChild(L.bp);links[key]=L;
     }
-    var sa=e[2]||"r",sb=e[3]||"l",p1=anchor(a,sa),p2=anchor(b,sb),col=nodeColor(b,D);L.e=e;var d=edgePath(L,a,b,sa,sb,p1,p2);
+    var sa=e[2]||"r",sb=e[3]||"l",p1=anchor(a,sa,e[6]),p2=anchor(b,sb,e[7]),col=nodeColor(b,D);L.e=e;var d=edgePath(L,a,b,sa,sb,p1,p2);
     L.v.setAttribute("d",d);L.h.setAttribute("d",d);L.v.setAttribute("stroke",col);
     L.c0.setAttribute("cx",p1[0]+NRM[sa][0]*12);L.c0.setAttribute("cy",p1[1]+NRM[sa][1]*12);
     L.c1.setAttribute("cx",p2[0]+NRM[sb][0]*24);L.c1.setAttribute("cy",p2[1]+NRM[sb][1]*24);
