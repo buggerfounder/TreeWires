@@ -149,6 +149,29 @@ body.ctrl .hit:hover+*{opacity:1}
 [data-dev=mobile] .pn{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:16px 16px 0 0}
 .elb{font-size:12px;fill:var(--fg);text-anchor:middle;paint-order:stroke;stroke:var(--bg1);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .pn label select{display:block;width:100%;box-sizing:border-box;margin-top:3px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+.pin{position:absolute;left:0;top:0;width:0;height:0;z-index:6;cursor:grab;user-select:none;touch-action:none}
+.pin::after{content:"";position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--fg);transform:scale(var(--ik,1))}
+.pin .pb{position:absolute;left:0;bottom:0;transform-origin:0 100%;transform:scale(var(--ik,1));padding:5px 11px;border-radius:12px 12px 12px 0;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.pin:hover .pb{filter:brightness(1.12)}
+.pbtn{position:absolute;left:12px;bottom:12px;z-index:7}
+.pbtn b{margin-left:4px;padding:1px 7px;border-radius:9px;background:rgba(110,140,255,.3);font-size:12px}
+.pl{position:absolute;left:12px;bottom:60px;z-index:7;width:min(300px,calc(100% - 24px));max-height:60%;overflow:auto;display:none;background:var(--menu);border:1px solid var(--bd);border-radius:14px;padding:8px;backdrop-filter:blur(14px);box-shadow:0 20px 50px rgba(0,0,0,.35);box-sizing:border-box}
+.pl.on{display:block;animation:mpop .18s cubic-bezier(.2,1.3,.4,1)}
+.pl .ph2{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px;font-weight:600}
+.pl .empty{color:var(--mut);font-size:13px;padding:8px}
+.pr{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:9px}
+.pr:hover{background:rgba(110,140,255,.15)}
+.pr i{width:12px;height:12px;border-radius:50%;flex:none}
+.pr .go{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--fg);font:inherit;cursor:pointer;padding:7px 6px;border-radius:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr .ib{border:0;background:none;color:var(--mut);cursor:pointer;width:30px;height:30px;border-radius:8px;font-size:15px}
+.pr .ib:hover{background:var(--bd);color:var(--fg)}
+.pr .ib.dn:hover{background:rgba(255,93,115,.2);color:#ff5d73}
+.mb .fl{display:block;margin:0 0 12px;color:var(--mut);font-size:12px}
+.mb .fl input.pen{display:block;width:100%;box-sizing:border-box;margin-top:3px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px}
+.sw{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.sw button{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.sw button.on{border-color:var(--fg)}
+.sw input[type=color]{width:34px;height:30px;padding:0;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer}
 </style>
 </head>
 <body>
@@ -161,13 +184,12 @@ body.ctrl .hit:hover+*{opacity:1}
 <div class="zc"><button class="btn" id="zout" title="Отдалить">−</button><button class="btn" id="zl" title="Масштаб 100%">100%</button><button class="btn" id="zin" title="Приблизить">+</button><button class="btn" id="fit" title="Показать всё">Вписать</button></div>
 <div class="zc ls"><button class="btn" id="lsOld">Старые линии</button><button class="btn" id="lsNew">Новые линии</button></div>
 <button class="btn" id="dv" title="Определение устройства: авто / ПК / телефон">Авто</button>
-<button class="btn" id="pb" title="Метки: быстрые переходы по схеме">Метки</button>
 <button class="btn" id="shr" title="Поделиться схемой по коду">Поделиться</button>
 <button class="btn" id="exp" title="Сохранить схему текстом">Экспорт</button>
 <button class="btn" id="imp" title="Загрузить схему">Импорт</button>
 <button class="btn" id="reset">Сбросить</button>
 </header>
-<div class="wrap" id="wrap"><div class="stage" id="stage"><svg id="svg"></svg></div><div class="marq" id="marq"></div></div>
+<div class="wrap" id="wrap"><div class="stage" id="stage"><svg id="svg"></svg></div><div class="marq" id="marq"></div><button class="btn pbtn" id="pb" title="Метки">📍 Метки <b id="pcnt">0</b></button><div class="pl" id="pl"></div></div>
 <div class="mbar"><button class="btn" id="mAdd">＋ Ветка</button><button class="btn" id="sm">▢ Выделение</button><button class="btn" id="mFit">⌖ Вписать</button></div>
 <div class="menu" id="menu"></div>
 <div class="toast" id="toast"></div>
@@ -218,6 +240,7 @@ function unsay(){toast.classList.remove("on")}
 function applyCam(){
   var c=G.cam;
   stage.style.transform="translate("+c.x+"px,"+c.y+"px) scale("+c.z+")";
+  stage.style.setProperty("--ik",Math.min(10,1/c.z));
   var g=26*c.z;
   wrap.style.backgroundImage=g<7?"none":"";
   wrap.style.backgroundSize=g+"px "+g+"px";
@@ -246,6 +269,7 @@ function reveal(n){
 }
 function stagePt(e){var r=wrap.getBoundingClientRect(),c=G.cam;return{x:(e.clientX-r.left-c.x)/c.z,y:(e.clientY-r.top-c.y)/c.z}}
 wrap.addEventListener("wheel",function(e){
+  if(e.target.closest(".pl"))return;
   e.preventDefault();
   var dy=e.deltaMode===1?e.deltaY*30:e.deltaY;
   setZoom(G.cam.z*Math.exp(-dy*.0015),e.clientX,e.clientY);
@@ -629,7 +653,109 @@ function askPin(){
     {l:"Добавить",f:function(ta){var t=ta.value.trim();if(!t){say("Введите название",2000);return false}var r=wrap.getBoundingClientRect(),c=G.cam;if(!G.pins)G.pins=[];G.pins.push({id:newId(),x:Math.round((r.width/2-c.x)/c.z),y:Math.round((r.height/3-c.y)/c.z),k:c.z,t:t});save();pinsModal(false);return false}},
     {l:"Отмена",f:function(){pinsModal(false);return false}}]});
 }
-document.getElementById("pb").onclick=function(){pinsModal(false)};
+var pels={},plOpen=false,peCur=null;
+var PCOL=["#d4572a","#e0a020","#4c9a4c","#2a9d8f","#3a8fd1","#8a5cc2","#c2587a","#667788"];
+function ink(hex){var h=String(hex||"#d4572a").replace("#","");if(h.length===3)h=h.split("").map(function(c){return c+c}).join("");var r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return(r*299+g*587+b*114)/1000>150?"#1b1d2a":"#fff"}
+function addPin(x,y){
+  if(!G.pins)G.pins=[];
+  var p={id:newId(),x:Math.round(x),y:Math.round(y),k:G.cam.z,t:"Метка "+(G.pins.length+1),col:"#d4572a"};
+  G.pins.push(p);save();renderPins();openPinEditor(p,true);
+}
+function delPin(p){
+  G.pins=(G.pins||[]).filter(function(x){return x!==p});
+  if(peCur===p)closePinEditor();
+  save();renderPins();
+}
+function mkPin(p){
+  var el=document.createElement("div");el.className="pin";el.innerHTML='<div class="pb"></div>';
+  var down=false,moved=false,sx,sy,ox,oy;
+  el.addEventListener("pointerdown",function(e){
+    if(e.button!==0)return;
+    e.stopPropagation();hideMenu();
+    if(e.ctrlKey||e.metaKey){e.preventDefault();delPin(p);return}
+    down=true;moved=false;sx=e.clientX;sy=e.clientY;ox=p.x;oy=p.y;el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove",function(e){
+    if(!down)return;var ax=e.clientX-sx,ay=e.clientY-sy;
+    if(!moved&&Math.hypot(ax,ay)<5)return;
+    moved=true;p.x=Math.round(ox+ax/G.cam.z);p.y=Math.round(oy+ay/G.cam.z);renderPins();
+  });
+  function up(){
+    if(!down)return;down=false;
+    if(moved){moved=false;save();return}
+    if(Date.now()-lpFired<1500)return;
+    openPinEditor(p);
+  }
+  el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+  el.addEventListener("contextmenu",function(e){
+    e.preventDefault();e.stopPropagation();
+    showMenu(e,[
+      {i:"⚙",l:"Настройки метки…",f:function(){openPinEditor(p)}},
+      {i:"➤",l:"Перейти к метке",f:function(){goPin(p)}},
+      {i:"◎",l:"Запомнить текущий масштаб",f:function(){p.k=G.cam.z;save();say("Масштаб метки сохранён",1500)}},
+      "-",
+      {i:"✕",l:"Удалить метку",d:1,f:function(){delPin(p)}}
+    ]);
+  });
+  stage.appendChild(el);return el;
+}
+function renderPins(){
+  var ps=G.pins||[],keep={};
+  ps.forEach(function(p){
+    keep[p.id]=1;var el=pels[p.id];
+    if(el&&el._p!==p){el.remove();el=null}
+    if(!el){el=pels[p.id]=mkPin(p);el._p=p}
+    el.style.transform="translate("+p.x+"px,"+p.y+"px)";
+    var col=p.col||"#d4572a",b=el.firstChild;
+    b.style.background=col;b.style.color=ink(col);b.textContent=p.t||"Метка";
+  });
+  for(var k in pels)if(!keep[k]){pels[k].remove();delete pels[k]}
+  document.getElementById("pcnt").textContent=ps.length;
+  if(plOpen)renderPinList();
+}
+var plEl=document.getElementById("pl");
+function renderPinList(){
+  var ps=G.pins||[];plEl.innerHTML="";
+  var h=document.createElement("div");h.className="ph2";h.innerHTML="<span>Метки</span>";
+  var add=document.createElement("button");add.className="btn";add.textContent="＋ Новая";
+  add.onclick=function(){var r=wrap.getBoundingClientRect(),c=G.cam;addPin((r.width/2-c.x)/c.z,(r.height/2-c.y)/c.z)};
+  h.appendChild(add);plEl.appendChild(h);
+  if(!ps.length){var e0=document.createElement("div");e0.className="empty";e0.textContent="Меток пока нет. Создайте метку здесь или по ПКМ на пустом месте.";plEl.appendChild(e0);return}
+  ps.forEach(function(p){
+    var row=document.createElement("div");row.className="pr";
+    var dot=document.createElement("i");dot.style.background=p.col||"#d4572a";
+    var go=document.createElement("button");go.className="go";go.textContent=p.t||"Метка";go.title="Перейти";go.onclick=function(){goPin(p);if(DEV==="mobile")closePinList()};
+    var ed=document.createElement("button");ed.className="ib";ed.textContent="⚙";ed.title="Настройки";ed.onclick=function(){openPinEditor(p)};
+    var dl=document.createElement("button");dl.className="ib dn";dl.textContent="✕";dl.title="Удалить";dl.onclick=function(){delPin(p)};
+    row.appendChild(dot);row.appendChild(go);row.appendChild(ed);row.appendChild(dl);plEl.appendChild(row);
+  });
+}
+function openPinList(){plOpen=true;plEl.classList.add("on");renderPinList()}
+function closePinList(){plOpen=false;plEl.classList.remove("on")}
+document.getElementById("pb").onclick=function(){plOpen?closePinList():openPinList()};
+document.addEventListener("pointerdown",function(e){if(plOpen&&!e.target.closest(".pl,.pbtn"))closePinList()});
+var peEl=document.createElement("div");peEl.className="modal";
+peEl.innerHTML='<div class="mb"><h3>Метка</h3><label class="fl">Название<input class="pen" spellcheck="false"></label><div class="fl">Цвет<div class="sw"></div></div><div class="mr"><button class="btn pk" title="Запомнить текущий масштаб экрана">Запомнить масштаб</button><button class="btn pg">Перейти</button><button class="btn dn pd">Удалить</button><button class="btn pok">Готово</button></div></div>';
+document.body.appendChild(peEl);
+function peq(s){return peEl.querySelector(s)}
+function renderSw(){
+  var sw=peq(".sw");sw.innerHTML="";
+  PCOL.forEach(function(c){var b=document.createElement("button");b.style.background=c;b.title=c;if((peCur.col||"#d4572a").toLowerCase()===c)b.className="on";b.onclick=function(){setPinColor(c)};sw.appendChild(b)});
+  var ci=document.createElement("input");ci.type="color";ci.value=peCur.col||"#d4572a";ci.title="Свой цвет";ci.oninput=function(){setPinColor(ci.value,true)};sw.appendChild(ci);
+}
+function setPinColor(c,keepSw){if(!peCur)return;peCur.col=c;save();renderPins();if(!keepSw)renderSw()}
+function openPinEditor(p,focus){
+  hideMenu();peCur=p;peq(".pen").value=p.t||"";renderSw();peEl.classList.add("on");
+  if(focus){var i=peq(".pen");i.focus();i.select()}
+}
+function closePinEditor(){peCur=null;peEl.classList.remove("on")}
+peq(".pen").oninput=function(){if(!peCur)return;peCur.t=this.value||"Метка";save();renderPins()};
+peq(".pk").onclick=function(){if(!peCur)return;peCur.k=G.cam.z;save();say("Масштаб метки сохранён",1500)};
+peq(".pg").onclick=function(){if(!peCur)return;var p=peCur;closePinEditor();goPin(p)};
+peq(".pd").onclick=function(){if(peCur)delPin(peCur)};
+peq(".pok").onclick=closePinEditor;
+peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEditor()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
 function clearActs(){document.querySelectorAll(".nd.act").forEach(function(x){x.classList.remove("act")})}
 document.addEventListener("gesturestart",function(e){e.preventDefault()});
 document.getElementById("mFit").onclick=fit;
@@ -699,7 +825,7 @@ function groupItems(){
   ];
 }
 function canvasMenu(e){
-  var p=stagePt(e),it=[{i:"＋",l:"Новая ветка здесь",f:function(){addNode(p.x-W/2,p.y-H/2,null)}}];
+  var p=stagePt(e),it=[{i:"＋",l:"Новый узел",f:function(){addNode(p.x-W/2,p.y-H/2,null)}},{i:"📍",l:"Новая метка",f:function(){addPin(p.x,p.y)}}];
   if(selIds().length){it.push("-");groupItems().forEach(function(x){it.push(x)})}
   showMenu(e,it);
 }
@@ -735,13 +861,13 @@ document.addEventListener("keyup",function(e){if(e.key==="Control"||e.key==="Met
 addEventListener("blur",function(){ctrl(false)});
 wrap.addEventListener("contextmenu",function(e){
   e.preventDefault();if(connecting){endConnect();return}
-  if(mq||handledRC)return;
+  if(mq||handledRC||e.target.closest(".pbtn,.pl"))return;
   canvasMenu(e);
 });
 wrap.addEventListener("pointerdown",function(e){
   var c=G.cam;
   if(e.button===1){e.preventDefault();hideMenu();pan={x:e.clientX,y:e.clientY,cx:c.x,cy:c.y,b:1,m:1};wrap.classList.add("pan");wrap.setPointerCapture(e.pointerId);return}
-  if(e.target.closest(".nd")||e.target.closest(".eh"))return;
+  if(e.target.closest(".nd")||e.target.closest(".eh")||e.target.closest(".pin")||e.target.closest(".pbtn,.pl"))return;
   if(e.button===2){
     if(e.target.closest(".hit")||connecting)return;
     mq={x:e.clientX,y:e.clientY,moved:false,add:e.shiftKey,base:Object.assign({},sel)};
@@ -903,6 +1029,7 @@ function render(focusId){
     }else if(L.tx){L.tx.remove();L.tx=null}
   });
   for(var k in links)if(!keep[k]){links[k].v.remove();links[k].h.remove();links[k].c0.remove();links[k].c1.remove();links[k].ar.remove();if(links[k].tx)links[k].tx.remove();delete links[k]}
+  renderPins();
   if(focusId&&els[focusId]){var t2=els[focusId].querySelector(".t");t2.contentEditable="true";t2.focus();getSelection().selectAllChildren(t2)}
 }
 var mEl=document.createElement("div");mEl.className="modal";
