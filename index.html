@@ -222,6 +222,14 @@ h1{cursor:text}
 .ab .by a{color:#6ea0ff}
 .ab h4{margin:16px 0 8px;font-size:14px}
 .ab .cl{margin-bottom:12px}
+.ab .sup a{display:inline-block;margin:0 8px 8px 0;padding:7px 13px;border:1px solid var(--bd);border-radius:10px;color:var(--fg);text-decoration:none;font-size:13px;background:var(--card)}
+.ab .sup a:hover{border-color:#6ea0ff}
+.ab .sup .soon{display:inline-block;margin:0 8px 8px 0;padding:7px 13px;border:1px dashed var(--bd);border-radius:10px;color:var(--mut);font-size:13px}
+.ab .devs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.ab .dv{flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);font-size:13px;line-height:1.7}
+.ab .dv a{color:#6ea0ff}
+.ab .rl{color:var(--mut);font-size:12px;margin-left:4px}
+.ab code.dc{padding:2px 7px;border-radius:6px;background:rgba(110,140,255,.18);cursor:pointer}
 .ab .ver{font-weight:700}
 .ab .dt2{color:var(--mut);font-size:12px;margin-left:6px}
 .ab ul{margin:4px 0 12px;padding-left:20px}
@@ -1041,7 +1049,7 @@ peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEdito
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
 var VERSION="0.7.0",YEAR="2026";
 var CHANGELOG=[
- {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
+ {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений, разработчики (с Discord) и раздел «Поддержка» в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
  {v:"0.6.0",d:"",i:["Метки на поле: видимые, с названием и цветом, перетаскиваются","Кнопка «Метки» в углу: список, переход к метке и удаление","ПКМ на пустом месте: «Новый узел» и «Новая метка»"]},
  {v:"0.5.0",d:"",i:["Описание узла видно на карточке, редактирование в боковой панели","Вложения: файлы и ссылки","Типы узлов с цветами, подписи на линиях"]},
  {v:"0.4.0",d:"",i:["Новые линии с обходом блоков и прямыми углами","Режим ПК и телефон с автоопределением","Коды «Поделиться», экспорт и импорт"]},
@@ -1049,10 +1057,22 @@ var CHANGELOG=[
  {v:"0.2.0",d:"",i:["Меню по ПКМ: добавить, соединить, развернуть стрелку","Отметка «сделано», выравнивание текста"]},
  {v:"0.1.0",d:"",i:["Первая версия: дерево узлов с анимациями"]}
 ];
+// Разработчики в окне «О проекте». dc — ник в Discord (ссылку на профиль по нику сделать нельзя), пусто — покажется «-».
+var DEVS=[
+ {n:"buggerfounder",r:"автор проекта",g:"https://github.com/buggerfounder",dc:"cobaka1967"},
+ {n:"Ярик",r:"разработчик",g:"",dc:"yaroslav82106"}
+];
+// Поддержка. u — ссылка (http/https), пустая u покажется как «-». Добавляйте свои строки в тот же формат.
+var SUPPORT=[
+ {t:"Сообщить об ошибке или предложить идею",u:"https://github.com/buggerfounder/TreeWires/issues"},
+ {t:"Поддержать проект",u:""}
+];
 var abEl=document.createElement("div");abEl.className="modal";
 (function(){
   var h='<div class="mb ab"><h3>TreeWires <small>v'+VERSION+'</small></h3>'
-   +'<p class="by">Автор: <b>buggerfounder</b> · <a href="https://github.com/buggerfounder/TreeWires" target="_blank" rel="noopener noreferrer">github.com/buggerfounder/TreeWires</a><br>© '+YEAR+' buggerfounder · лицензия <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License 2.0</a><br>Создано с помощью Claude (Anthropic).</p>'
+   +'<h4>Разработчики</h4><div class="devs">'+DEVS.map(function(d){return'<div class="dv"><b>'+(/^https?:/i.test(d.g)?'<a href="'+d.g+'" target="_blank" rel="noopener noreferrer">'+d.n+'</a>':d.n)+'</b> <span class="rl">'+d.r+'</span><br>Discord: '+(d.dc?'<code class="dc" title="Нажмите, чтобы скопировать">'+d.dc+'</code>':'-')+'</div>'}).join("")+'</div>'
+   +'<p class="by"><a href="https://github.com/buggerfounder/TreeWires" target="_blank" rel="noopener noreferrer">github.com/buggerfounder/TreeWires</a><br>© '+YEAR+' buggerfounder · лицензия <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License 2.0</a><br>Создано с помощью Claude (Anthropic).</p>'
+   +'<h4>Поддержка</h4><div class="sup">'+SUPPORT.map(function(x){return/^https?:/i.test(x.u)?'<a href="'+x.u+'" target="_blank" rel="noopener noreferrer">'+x.t+'</a>':'<span class="soon">'+x.t+': -</span>'}).join("")+'</div>'
    +'<h4>Список изменений</h4><div class="cl">';
   CHANGELOG.forEach(function(r){h+='<div><span class="ver">'+r.v+'</span>'+(r.d?' <span class="dt2">'+r.d+'</span>':'')+'<ul>'+r.i.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ul></div>'});
   abEl.innerHTML=h+'</div><div class="mr"><button class="btn abx">Закрыть</button></div></div>';
@@ -1061,6 +1081,10 @@ document.body.appendChild(abEl);
 function closeAbout(){abEl.classList.remove("on")}
 document.getElementById("ab").onclick=function(){abEl.classList.add("on")};
 abEl.querySelector(".abx").onclick=closeAbout;
+abEl.querySelectorAll(".dc").forEach(function(el){el.onclick=function(){
+  var t=el.textContent,ok=function(){say("Скопировано: "+t,1600)};
+  try{navigator.clipboard.writeText(t).then(ok,function(){})}catch(e){var r=document.createRange();r.selectNodeContents(el);var g=getSelection();g.removeAllRanges();g.addRange(r)}
+}});
 abEl.addEventListener("pointerdown",function(e){if(e.target===abEl)closeAbout()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAbout()});
 function clearActs(){document.querySelectorAll(".nd.act").forEach(function(x){x.classList.remove("act")})}
