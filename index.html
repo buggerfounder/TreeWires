@@ -64,6 +64,16 @@ svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer
 .eh{pointer-events:all;cursor:grab;opacity:.5;stroke:var(--bg1);stroke-width:2;transition:opacity .15s}
 .eh:hover,.hit:hover+.eh,.hit:hover+.eh+.eh{opacity:1}
 .nd.done .in{--c:#2ecc71}
+.nd[data-sh=rect] .in{border-radius:3px}
+.nd[data-sh=pill] .in{border-radius:999px;padding-left:1.3em}
+.nd[data-sh=leaf] .in{border-radius:26px 4px}
+.nd[data-sh=circle] .in{border-radius:50%;flex-direction:column;justify-content:center;padding:10px 14px}
+.nd[data-sh=circle] .tx{flex:none;max-width:100%;text-align:center}
+.nd[data-sh=circle] .acts{position:absolute;bottom:10px}
+.nd[data-sh=circle] .t{white-space:normal;text-align:center}
+.bp{pointer-events:all;cursor:move;fill:var(--bg1);stroke-width:2.5;opacity:.65;touch-action:none}
+.bp:hover{opacity:1}
+.rel button{display:block;width:100%;text-align:left;margin:4px 0}
 .nd.done .t{text-decoration:line-through;opacity:.6}
 .ck{position:absolute;left:-.6em;top:-.6em;width:1.7em;height:1.7em;border-radius:50%;background:#2ecc71;color:#fff;font-size:.85em;font-weight:700;display:grid;place-items:center;box-shadow:0 2px 10px rgba(46,204,113,.6);animation:pop .4s cubic-bezier(.2,1.6,.4,1) both}
 .cnt{position:absolute;right:-.7em;top:-.7em;min-width:1.8em;height:1.8em;border-radius:1em;background:var(--c);color:#fff;font-size:.75em;font-weight:700;display:grid;place-items:center;padding:0 5px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
@@ -366,7 +376,7 @@ function normalize(){
   });
   G.edges.forEach(function(e){
     if(d[e[0]]===undefined||d[e[1]]===undefined)return;
-    if(d[e[0]]>d[e[1]]){var a=e[0],sa=e[2]||"r",sb=e[3]||"l";e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;changed=true}
+    if(d[e[0]]>d[e[1]]){var a=e[0],sa=e[2]||"r",sb=e[3]||"l";e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;flip(e);changed=true}
   });
   return changed;
 }
@@ -471,6 +481,8 @@ function hashR(R){var h=0;R.forEach(function(r){for(var i=0;i<4;i++)h=(h*31+r[i]
 function edgePath(L,a,b,sa,sb,p0,pT){
   if(G.ls==="old")return curveS(p0,sa,pT,sb);
   p0=[Math.round(p0[0]),Math.round(p0[1])];pT=[Math.round(pT[0]),Math.round(pT[1])];
+  var e=L.e;
+  if(e[5]&&e[5].length){L.pts=manualPts(e,p0,pT,sa,sb);L.sig=L.want=L.ek=null;return pathD(L.pts)}
   var na=NRM[sa],nb=NRM[sb],p1=[p0[0]+na[0]*30,p0[1]+na[1]*30],p2=[pT[0]+nb[0]*30,pT[1]+nb[1]*30];
   var R=nearRects(p1,p2),sig=p0+"|"+pT+"|"+sa+sb+"|"+hashR(R),ek=p0+"|"+pT+sa+sb;
   function full(m){return simp([p0].concat(m||[p1,p2],[pT]))}
@@ -493,7 +505,7 @@ function pump(){
       var m=ortho(q[1],q[2],q[4],DIRN[q[3]])||ortho(q[1],q[2],[],DIRN[q[3]]);
       L.pts=q[6](m);L.sig=q[5];
       if(L.tx){var mp=polyMid(L.pts);L.tx.setAttribute("x",mp[0]);L.tx.setAttribute("y",mp[1]+4)}
-      var d=pathD(L.pts);L.v.setAttribute("d",d);L.h.setAttribute("d",d);
+      var d=pathD(L.pts);L.v.setAttribute("d",d);L.h.setAttribute("d",d);drawBends(L,L.e);
     }
     if(queue.length)setTimeout(step,0);else pumping=false;
   })();
@@ -517,7 +529,7 @@ function makeHandles(L,e){
         var pt=el.closest(".pt"),s=pt?pt.dataset.s:nearSide(tn,stagePt(u));
         var o0=end===0?tn.id:e[0],o1=end===1?tn.id:e[1];
         if(G.edges.some(function(x){return x!==e&&x[0]===o0&&x[1]===o1})){say("Эти ветки уже соединены",1800);return}
-        if(end===0){e[0]=tn.id;e[2]=s}else{e[1]=tn.id;e[3]=s}
+        delete e[5];if(end===0){e[0]=tn.id;e[2]=s}else{e[1]=tn.id;e[3]=s}
         save();render();
       };
     });
@@ -530,6 +542,64 @@ document.addEventListener("pointerup",function(e){
   for(var k in els)if(els[k]===nd)tn=byId(+k);
   if(tn&&tn!==connecting){var pt=el.closest(".pt");connectTo(tn,pt?pt.dataset.s:nearSide(tn,stagePt(e)))}else endConnect();
 });
+
+var SHAPES=[["","Скруглённый"],["rect","Прямоугольный"],["pill","Капсула"],["circle","Круг"],["leaf","Лист"]];
+function shapeMenu(e,ns){
+  showMenu(e,SHAPES.map(function(s){return{i:ns.every(function(n){return(n.sh||"")===s[0]})?"●":"○",l:s[1],f:function(){
+    ns.forEach(function(n){
+      if(s[0]==="circle"){n.w=n.h=Math.max(140,n.h||0)}else if(n.sh==="circle"){delete n.w;delete n.h}
+      if(s[0])n.sh=s[0];else delete n.sh;
+    });save();render();
+  }}}));
+}
+
+/* ---------- точки изгиба связок ---------- */
+function flip(e){if(e[5])e[5].reverse()}
+/* выравнивает крайнюю точку по порту; если она «за узлом», добавляет обход */
+function port(p,s,m){
+  var x=NRM[s][0]?0:1,y=1-x;
+  if((m[x]-p[x])*NRM[s][x]>=0){m[y]=p[y];return[]}
+  m[y]=p[y]-60;var c=m.slice(),d=p.slice();c[x]=d[x]=p[x]+NRM[s][x]*30;return[c,d];
+}
+function manualPts(e,p0,pT,sa,sb){
+  var m=e[5].map(function(q){return q.slice()});
+  var before=port(p0,sa,m[0]).reverse(),after=port(pT,sb,m[m.length-1]);
+  return simp([p0].concat(before,m,after,[pT]));
+}
+/* тянем угол i: соседние отрезки остаются прямыми */
+function dragBend(o,i,x,y,sa,sb){
+  var p=o.map(function(q){return q.slice()}),last=p.length-1;p[i]=[x,y];
+  function side(j,s,end){
+    var h=Math.abs(o[j][1]-o[i][1])<1;
+    if(j!==end){p[j][h?1:0]=h?y:x;return[]}
+    var a=[o[j][0]+NRM[s][0]*30,o[j][1]+NRM[s][1]*30];
+    return[a,NRM[s][0]?[a[0],y]:[x,a[1]]];
+  }
+  var before=side(i-1,sa,0),after=side(i+1,sb,last).reverse();
+  return simp(p.slice(0,i).concat(before,[p[i]],after,p.slice(i+1)));
+}
+function drawBends(L,e){
+  if(L.busy)return;
+  L.bp.textContent="";
+  if(G.ls==="old"||!L.pts)return;
+  L.pts.slice(1,-1).forEach(function(q,k){
+    var c=document.createElementNS(NS,"circle");
+    c.setAttribute("class","bp");c.setAttribute("r",5);c.setAttribute("cx",q[0]);c.setAttribute("cy",q[1]);
+    c.style.stroke=L.v.getAttribute("stroke");L.bp.appendChild(c);
+    c.addEventListener("pointerdown",function(ev){
+      if(ev.button!==0)return;ev.preventDefault();ev.stopPropagation();hideMenu();
+      var o=L.pts.slice(),moved=false;L.busy=true;c.setPointerCapture(ev.pointerId);
+      c.onpointermove=function(m){
+        var s=stagePt(m),x=Math.round(s.x),y=Math.round(s.y);moved=true;
+        var n=dragBend(o,k+1,x,y,e[2]||"r",e[3]||"l");
+        e[5]=n.slice(1,-1);if(!e[5].length)e[5]=[[x,y]];
+        L.pts=n;var d=pathD(n);L.v.setAttribute("d",d);L.h.setAttribute("d",d);
+        c.setAttribute("cx",x);c.setAttribute("cy",y);
+      };
+      c.onpointerup=c.onpointercancel=function(){c.onpointermove=c.onpointerup=c.onpointercancel=null;L.busy=false;if(moved){save();render()}};
+    });
+  });
+}
 
 /* ---------- меню и поле ---------- */
 function showMenu(e,items){
@@ -730,7 +800,7 @@ function fput(id,blob){return idb().then(function(db){return new Promise(functio
 function fget(id){return idb().then(function(db){return new Promise(function(res,rej){var q=db.transaction("f").objectStore("f").get(id);q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})})}
 function fdel(id){idb().then(function(db){db.transaction("f","readwrite").objectStore("f").delete(id)}).catch(function(){})}
 var dEl=document.createElement("div");dEl.className="pn";
-dEl.innerHTML='<div class="ph"><h2>Описание и файлы</h2><button class="btn pc" title="Закрыть">✕</button></div><label>Название<input class="ptl" spellcheck="false"></label><label class="tyl">Тип<select class="pty"></select></label><label>Описание<textarea class="dt" placeholder="Что здесь делается, заметки, условия…" spellcheck="false"></textarea></label><h3>Вложения</h3><div class="al"></div><div class="lr"><input class="lu" placeholder="https://… ссылка на документ"><input class="ln" placeholder="Название (необязательно)"><button class="btn la">Добавить</button></div><div class="row"><button class="btn bf">📎 Файл</button><button class="btn bl">🔗 Ссылка</button></div><p class="note">Файлы хранятся только в этом браузере и не попадают в экспорт и коды. Ссылки и описание передаются.</p><input type="file" multiple hidden>';
+dEl.innerHTML='<div class="ph"><h2>Описание и файлы</h2><button class="btn pc" title="Закрыть">✕</button></div><label>Название<input class="ptl" spellcheck="false"></label><label class="tyl">Тип<select class="pty"></select></label><label>Описание<textarea class="dt" placeholder="Что здесь делается, заметки, условия…" spellcheck="false"></textarea></label><h3>Вложения</h3><div class="al"></div><div class="lr"><input class="lu" placeholder="https://… ссылка на документ"><input class="ln" placeholder="Название (необязательно)"><button class="btn la">Добавить</button></div><div class="row"><button class="btn bf">📎 Файл</button><button class="btn bl">🔗 Ссылка</button></div><p class="note">Файлы хранятся только в этом браузере и не попадают в экспорт и коды. Ссылки и описание передаются.</p><h3>Связи</h3><div class="rel"></div><input type="file" multiple hidden>';
 document.body.appendChild(dEl);
 var dn=null,dTimer=null,dUrls=[];
 function dq(s){return dEl.querySelector(s)}
@@ -742,7 +812,20 @@ function openDetails(n){
   var ty=dq(".pty"),cs=G.cats||[];ty.innerHTML="";
   var o0=document.createElement("option");o0.value="";o0.textContent="— по уровню —";ty.appendChild(o0);
   cs.forEach(function(c){var o=document.createElement("option");o.value=c.id;o.textContent=c.name;ty.appendChild(o)});var o1=document.createElement("option");o1.value="+";o1.textContent="＋ Новый тип…";ty.appendChild(o1);ty.value=n.ty||"";
-  dEl.classList.add("on");renderAtt();
+  dEl.classList.add("on");renderAtt();renderRel(n);
+}
+function renderRel(n){
+  var box=dq(".rel");box.textContent="";
+  [["Привязан к",1,0],["К нему привязаны",0,1]].forEach(function(g){
+    var h=document.createElement("div");h.className="mut";h.textContent=g[0]+":";box.appendChild(h);
+    var list=G.edges.filter(function(e){return e[g[1]]===n.id&&byId(e[g[2]])});
+    if(!list.length)h.textContent+=" ничего";
+    list.forEach(function(e){
+      var m=byId(e[g[2]]),b=document.createElement("button");b.className="btn";
+      b.textContent=m.t+(e[4]?" («"+e[4]+"»)":"");
+      b.onclick=function(){closeDetails();openDetails(m)};box.appendChild(b);
+    });
+  });
 }
 function closeDetails(){
   if(!dn)return;clearTimeout(dTimer);
@@ -993,6 +1076,7 @@ function groupItems(){
     {i:"✓",l:allDone?"Снять отметки «сделано» ("+ids.length+")":"Отметить сделанными ("+ids.length+")",f:function(){ns.forEach(function(n){n.done=!allDone});save();render()}},
     {i:allAc?"⇤":"≣",l:allAc?"Текст по левому краю":"Текст по центру",f:function(){ns.forEach(function(n){n.ac=!allAc});save();render()}},
     {i:"◆",l:"Тип для выбранных…",f:function(){typeMenu({clientX:parseInt(menuEl.style.left),clientY:parseInt(menuEl.style.top)},ns)}},
+    {i:"⬭",l:"Форма для выбранных…",f:function(){shapeMenu({clientX:parseInt(menuEl.style.left),clientY:parseInt(menuEl.style.top)},ns)}},
     {i:"○",l:"Снять выделение",f:function(){clearSel();render()}},
     "-",
     {i:"✕",l:"Удалить выбранные ("+ids.length+")",d:1,f:delSel}
@@ -1092,6 +1176,7 @@ function mkEl(n){
       {i:"✓",l:n.done?"Снять отметку «сделано»":"Отметить сделанным",f:function(){toggleDone(n)}},
       {i:n.ac?"⇤":"≣",l:n.ac?"Текст по левому краю":"Текст по центру",f:function(){n.ac=!n.ac;save();render()}},
       {i:"◆",l:"Тип…",f:function(){typeMenu(e,[n])}},
+      {i:"⬭",l:"Форма…",f:function(){shapeMenu(e,[n])}},
       {i:"★",l:n.root?"Главная ветка (корень)":"Сделать главной (корнем)",f:function(){makeRoot(n)}},
       {i:"📝",l:"Описание и файлы…",f:function(){openDetails(n)}},
       {i:"✎",l:"Переименовать",f:edit}
@@ -1157,7 +1242,7 @@ function render(focusId){
     var sub=el.querySelector(".sub"),full=(n.d||"").replace(/\s+/g," ").trim(),sl=n.h?Math.floor((n.h-fs*1.4-14)/fs):dLines(n),cap=n.h?400:90;
     el.classList.toggle("hd",!!full&&sl>=1);
     if(full){sub.textContent=full.slice(0,cap)+(full.length>cap?"…":"");sub.style.setProperty("--ln",Math.max(1,sl))}
-    el.classList.toggle("root",!hasParent(n.id));el.classList.toggle("sel",!!sel[n.id]);el.classList.toggle("src",connecting===n);el.classList.toggle("done",!!n.done);
+    el.classList.toggle("root",!hasParent(n.id));el.classList.toggle("sel",!!sel[n.id]);el.classList.toggle("src",connecting===n);el.classList.toggle("done",!!n.done);el.dataset.sh=n.sh||"";
     var ck=el.querySelector(".ck");
     if(n.done&&!ck){ck=document.createElement("span");ck.className="ck";ck.textContent="✓";el.querySelector(".in").appendChild(ck)}else if(!n.done&&ck)ck.remove();
     var t=el.querySelector(".t");if(document.activeElement!==t)t.textContent=n.t;
@@ -1188,18 +1273,18 @@ function render(focusId){
       });
       L.h.addEventListener("contextmenu",function(ev){
         ev.preventDefault();ev.stopPropagation();
-        showMenu(ev,[{i:"✎",l:"Подпись…",f:function(){editLabel(e)}},{i:"⇅",l:"Развернуть стрелку",f:function(){var a=e[0],sa=e[2]||"r",sb=e[3]||"l";e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;save();render()}},{i:"✂",l:"Разорвать связь",d:1,f:function(){delEdge(e[0],e[1])}}]);
+        showMenu(ev,[{i:"✎",l:"Подпись…",f:function(){editLabel(e)}},{i:"⇅",l:"Развернуть стрелку",f:function(){var a=e[0],sa=e[2]||"r",sb=e[3]||"l";e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;flip(e);save();render()}},{i:"↺",l:"Сбросить изгибы",f:function(){delete e[5];save();render()}},{i:"✂",l:"Разорвать связь",d:1,f:function(){delEdge(e[0],e[1])}}]);
       });
-      svg.insertBefore(L.v,svg.firstChild);svg.appendChild(L.h);svg.appendChild(L.c0);svg.appendChild(L.c1);svg.appendChild(L.ar);links[key]=L;
+      svg.insertBefore(L.v,svg.firstChild);svg.appendChild(L.h);svg.appendChild(L.c0);svg.appendChild(L.c1);svg.appendChild(L.ar);L.bp=document.createElementNS(NS,"g");svg.appendChild(L.bp);links[key]=L;
     }
-    var sa=e[2]||"r",sb=e[3]||"l",p1=anchor(a,sa),p2=anchor(b,sb),col=nodeColor(b,D),d=edgePath(L,a,b,sa,sb,p1,p2);
+    var sa=e[2]||"r",sb=e[3]||"l",p1=anchor(a,sa),p2=anchor(b,sb),col=nodeColor(b,D);L.e=e;var d=edgePath(L,a,b,sa,sb,p1,p2);
     L.v.setAttribute("d",d);L.h.setAttribute("d",d);L.v.setAttribute("stroke",col);
     L.c0.setAttribute("cx",p1[0]+NRM[sa][0]*12);L.c0.setAttribute("cy",p1[1]+NRM[sa][1]*12);
     L.c1.setAttribute("cx",p2[0]+NRM[sb][0]*24);L.c1.setAttribute("cy",p2[1]+NRM[sb][1]*24);
     L.c0.style.fill=col;L.c1.style.fill=col;
     var nv=NRM[sb],qx=-nv[1],qy=nv[0];
     L.ar.setAttribute("d","M"+p2[0]+","+p2[1]+" L"+(p2[0]+nv[0]*12+qx*6)+","+(p2[1]+nv[1]*12+qy*6)+" L"+(p2[0]+nv[0]*12-qx*6)+","+(p2[1]+nv[1]*12-qy*6)+" Z");
-    L.ar.style.fill=col;
+    L.ar.style.fill=col;drawBends(L,e);
     if(e[4]){
       if(!L.tx){L.tx=document.createElementNS(NS,"text");L.tx.setAttribute("class","elb");svg.appendChild(L.tx)}
       L.tx.textContent=e[4];
@@ -1207,7 +1292,7 @@ function render(focusId){
       L.tx.setAttribute("x",mp[0]);L.tx.setAttribute("y",mp[1]+4);
     }else if(L.tx){L.tx.remove();L.tx=null}
   });
-  for(var k in links)if(!keep[k]){links[k].v.remove();links[k].h.remove();links[k].c0.remove();links[k].c1.remove();links[k].ar.remove();if(links[k].tx)links[k].tx.remove();delete links[k]}
+  for(var k in links)if(!keep[k]){links[k].v.remove();links[k].h.remove();links[k].c0.remove();links[k].c1.remove();links[k].bp.remove();links[k].ar.remove();if(links[k].tx)links[k].tx.remove();delete links[k]}
   renderPins();applyTitle();
   if(focusId&&els[focusId]){var t2=els[focusId].querySelector(".t");t2.contentEditable="true";t2.focus();getSelection().selectAllChildren(t2)}
 }
@@ -1240,7 +1325,7 @@ function applySchema(g){
   g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;g.nohint=G.nohint;
   if(connecting)endConnect();queue.length=0;
   for(var i in els)els[i].remove();
-  for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
+  for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].bp.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
   els={};links={};G=g;uid=0;G.nodes.forEach(function(n){uid=Math.max(uid,n.id)});
   save();applyCam();render();
 }
@@ -1321,7 +1406,7 @@ document.getElementById("imp").onclick=function(){
         if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
         g.cam=g.cam||{x:60,y:60,z:1};g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;g.nohint=G.nohint;
         if(connecting)endConnect();
-        for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
+        for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].bp.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
         els={};links={};G=g;uid=0;G.nodes.forEach(function(n){uid=Math.max(uid,n.id)});
         save();applyCam();render();say("Схема загружена",2000);
       }catch(e){say("Это не похоже на сохранённую схему",2500);return false}
@@ -1333,7 +1418,7 @@ document.getElementById("reset").onclick=function(){
 };
 function doReset(){
   if(connecting)endConnect();
-  for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
+  for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].bp.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
   var dv=G.dev,bg=G.bg,sn=G.snap,nh0=G.nohint;els={};links={};G=def();G.dev=dv;G.bg=bg;G.snap=sn;G.nohint=nh0;animCam();applyCam();save();render();
 };
 applyBg();applyCam();render();applyDev();
