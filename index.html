@@ -852,12 +852,22 @@ function renderAtt(){
       var o=document.createElement("a");o.className="btn";o.textContent="Открыть";o.href=a.url;o.target="_blank";o.rel="noopener noreferrer";row.insertBefore(o,rm);
     }else{
       fget(a.id).then(function(b){
-        if(!b){sm.textContent="файла нет на этом устройстве";return}
-        if(/^image\//.test(a.type||"")){var u=URL.createObjectURL(b);dUrls.push(u);var im=document.createElement("img");im.src=u;th.textContent="";th.appendChild(im)}
+        var have=b,size=fmtSize(a.size||0);
+        if(!b&&!a.r){sm.textContent="файла нет на этом устройстве";return}
+        if(!b)sm.textContent=size+" · на сервере, скачается при открытии";
+        function blobNow(){
+          if(have)return Promise.resolve(have);
+          return downFile(a,function(p){sm.textContent="загрузка "+Math.round(p*100)+"%"}).then(function(x){have=x;fput(a.id,x).catch(function(){});sm.textContent=size;return x});
+        }
+        function fail(e){sm.textContent="не удалось получить файл: "+e.message}
+        if(b&&/^image\//.test(a.type||"")){var u=URL.createObjectURL(b);dUrls.push(u);var im=document.createElement("img");im.src=u;th.textContent="";th.appendChild(im)}
         var ob=document.createElement("button");ob.className="btn";ob.textContent="Открыть";
-        ob.onclick=function(){var u=URL.createObjectURL(b);window.open(u,"_blank");setTimeout(function(){URL.revokeObjectURL(u)},60000)};
+        ob.onclick=function(){
+          var w=window.open("","_blank");
+          blobNow().then(function(x){var u=URL.createObjectURL(x);if(w)w.location.href=u;else window.open(u,"_blank");setTimeout(function(){URL.revokeObjectURL(u)},60000)}).catch(function(e){if(w)w.close();fail(e)});
+        };
         var db=document.createElement("button");db.className="btn";db.textContent="Скачать";
-        db.onclick=function(){var u=URL.createObjectURL(b),x=document.createElement("a");x.href=u;x.download=a.name;document.body.appendChild(x);x.click();x.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000)};
+        db.onclick=function(){blobNow().then(function(x){var u=URL.createObjectURL(x),y=document.createElement("a");y.href=u;y.download=a.name;document.body.appendChild(y);y.click();y.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000)}).catch(fail)};
         row.insertBefore(ob,rm);row.insertBefore(db,rm);
       }).catch(function(){sm.textContent="хранилище браузера недоступно"});
     }
@@ -1314,6 +1324,81 @@ function copyBtn(){return{l:"Копировать",f:function(ta){ta.select();va
 function genCode(){var al="ABCDEFGHJKMNPQRSTUVWXYZ23456789",a=new Uint8Array(8),s="";crypto.getRandomValues(a);for(var i=0;i<8;i++)s+=al[a[i]%al.length];return s.slice(0,4)+"-"+s.slice(4)}
 function plainCode(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"")}
 function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.bg;delete c.snap;delete c.nohint;delete c.code;delete c.shareKey;delete c.cloud;return JSON.stringify(c)}
+function blobB64(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(",")[1]||"")};r.onerror=function(){rej(r.error)};r.readAsDataURL(b)})}
+/* схема для отправки: вложенные файлы кладутся внутрь (base64), пока влезают в лимит lim; остальные пропускаются */
+async function snapShare(lim){
+  var c=JSON.parse(snapOf()),size=JSON.stringify(c).length,skipped=[];
+  for(var i=0;i<c.nodes.length;i++){
+    var as=c.nodes[i].a||[];
+    for(var j=0;j<as.length;j++){
+      var a=as[j];if(a.k!=="f")continue;
+      var b=null;try{b=await fget(a.id)}catch(e){}
+      if(!b||size+Math.ceil(b.size*4/3)+60>lim){skipped.push(a.name);continue}
+      try{a.b=await blobB64(b);size+=a.b.length+60}catch(e){skipped.push(a.name)}
+    }
+  }
+  return{snap:JSON.stringify(c),skipped:skipped};
+}
+/* у получателя: файлы из схемы сохраняются в его браузер, и открыть их может каждый */
+async function restoreFiles(g){
+  for(var i=0;i<g.nodes.length;i++){
+    var as=g.nodes[i].a||[];
+    for(var j=0;j<as.length;j++){
+      var a=as[j];if(a.k!=="f"||typeof a.b!=="string")continue;
+      try{
+        var bin=atob(a.b),u=new Uint8Array(bin.length);for(var q=0;q<bin.length;q++)u[q]=bin.charCodeAt(q);
+        await fput(a.id,new Blob([u],{type:a.type||"application/octet-stream"}));
+      }catch(e){}
+      delete a.b;
+    }
+  }
+}
+/* файлы на сервере: кусками по 512 КБ через /api/file, чтобы открыть вложение мог каждый, у кого есть код */
+async function fapi(body){
+  var r=await fetch("/api/file",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  var j=await r.json().catch(function(){return{}});
+  if(!r.ok)throw new Error(j.error||("ошибка "+r.status));
+  return j;
+}
+async function remoteAlive(id){try{var r=await fetch("/api/file?id="+id);return r.ok}catch(e){return false}}
+async function upFile(a,prog){
+  var b=await fget(a.id);if(!b)throw new Error("файла нет на этом устройстве");
+  var m=await fapi({action:"init",name:a.name,type:a.type||"",size:b.size});
+  for(var i=0;i<m.n;i++){
+    await fapi({action:"put",id:m.id,uk:m.uk,i:i,data:await blobB64(b.slice(i*m.chunk,(i+1)*m.chunk))});
+    if(prog)prog((i+1)/m.n);
+  }
+  return m.id;
+}
+async function downFile(a,prog){
+  var r=await fetch("/api/file?id="+a.r),m=await r.json().catch(function(){return{}});
+  if(!r.ok)throw new Error(m.error||("ошибка "+r.status));
+  var parts=[];
+  for(var i=0;i<m.n;i++){
+    var rr=await fetch("/api/file?id="+a.r+"&i="+i),j=await rr.json().catch(function(){return{}});
+    if(!rr.ok)throw new Error(j.error||("ошибка "+rr.status));
+    var bin=atob(j.data),u=new Uint8Array(bin.length);for(var q=0;q<bin.length;q++)u[q]=bin.charCodeAt(q);
+    parts.push(u);if(prog)prog((i+1)/m.n);
+  }
+  return new Blob(parts,{type:a.type||m.type||"application/octet-stream"});
+}
+/* перед публикацией кода: загружает на сервер файлы, которых там ещё нет; возвращает имена тех, что не удалось */
+async function uploadFiles(){
+  var list=[],bad=[];
+  G.nodes.forEach(function(n){(n.a||[]).forEach(function(a){if(a.k==="f")list.push(a)})});
+  for(var i=0;i<list.length;i++){
+    var a=list[i];
+    if(a.r&&await remoteAlive(a.r))continue;
+    if(a.size>10485760){bad.push(a.name+" (больше 10 МБ)");continue}
+    try{
+      say("Загружаю файлы "+(i+1)+"/"+list.length+": "+a.name,0);
+      a.r=await upFile(a,function(p){say("Загружаю файлы "+(i+1)+"/"+list.length+": "+a.name+" · "+Math.round(p*100)+"%",0)});
+      save();
+    }catch(e){bad.push(a.name+(a.r?"":" ("+e.message+")"));delete a.r}
+  }
+  return bad;
+}
+function skipNote(sk){if(sk.length)say("Не поместились и не переданы: "+sk.slice(0,3).join(", ")+(sk.length>3?" и ещё "+(sk.length-3):"")+". Лимит размера кода",7000)}
 function applySchema(g){
   if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
   g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;g.nohint=G.nohint;
@@ -1327,13 +1412,15 @@ function showCode(code){
   modal({title:"Код готов",text:"Отправьте код другому человеку. Он откроет эту же страницу, нажмёт «Поделиться» → «Ввести код». Копия сделана на сейчас: после правок нажмите «Обновить», код останется тем же.",ta:1,ro:1,value:code,btns:[copyBtn(),{l:"Закрыть",f:function(){}}]});
 }
 async function pubApi(code){
-  var snap=snapOf();
-  if(snap.length>400000){say("Схема слишком большая для кода. Используйте «Экспорт»",4500);return}
+  if(snapOf().length>400000){say("Схема слишком большая для кода. Используйте «Экспорт»",4500);return}
   say("Публикую…");
   try{
+    var bad=await uploadFiles(),snap=snapOf();
+    if(snap.length>400000)throw new Error("схема слишком большая");
+    say("Публикую…");
     var r=await fetch("/api/share",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:code||undefined,key:code?G.shareKey:undefined,data:snap,token:ACC&&ACC.token||undefined})});
     var j=await r.json();if(!r.ok)throw new Error(j.error||("ошибка "+r.status));
-    G.code=j.code;if(j.key)G.shareKey=j.key;save();unsay();showCode(j.code);
+    G.code=j.code;if(j.key)G.shareKey=j.key;save();unsay();showCode(j.code);if(bad.length)say("Файлы не загружены на сервер: "+bad.slice(0,3).join(", ")+(bad.length>3?" и ещё "+(bad.length-3):""),8000);
   }catch(e){unsay();say("Не получилось: "+e.message,4500)}
 }
 async function loadApi(k){
@@ -1341,24 +1428,24 @@ async function loadApi(k){
   try{
     var r=await fetch("/api/share?code="+k),j=await r.json();
     if(!r.ok)throw new Error(j.error||("ошибка "+r.status));
-    var g=JSON.parse(j.data);applySchema(g);
+    var g=JSON.parse(j.data);await restoreFiles(g);applySchema(g);
     closeModal();say("Схема загружена: "+g.nodes.length+" веток",2800);
   }catch(e){say(e.message,3500)}
 }
 async function pubCode(code){
   if(!(window.claude&&claude.use))return pubApi(code);
   if(!DB){say("Коды работают только на странице Claude, когда вы вошли в аккаунт",4500);return}
-  var snap=snapOf();
-  if(snap.length>230000){say("Схема слишком большая для кода (больше 230 КБ). Используйте «Экспорт»",4500);return}
+  if(snapOf().length>230000){say("Схема слишком большая для кода (больше 230 КБ). Используйте «Экспорт»",4500);return}
   say("Публикую…");
   try{
+    var sh=await snapShare(230000),snap=sh.snap;
     if(!code){
       for(var i=0;i<5&&!code;i++){var c=genCode(),s=await DB.doc("shares/"+plainCode(c)).get();if(!s.exists)code=c}
       if(!code)throw 0;
     }
     await DB.doc("shares/"+plainCode(code)).set({data:snap,n:G.nodes.length,at:Date.now()});
     G.code=code;save();unsay();
-    modal({title:"Код готов",text:"Отправьте код другому человеку. Он откроет эту же страницу, нажмёт «Поделиться» → «Ввести код». Копия сделана на сейчас: после правок нажмите «Обновить», код останется тем же.",ta:1,ro:1,value:code,btns:[copyBtn(),{l:"Закрыть",f:function(){}}]});
+    modal({title:"Код готов",text:"Отправьте код другому человеку. Он откроет эту же страницу, нажмёт «Поделиться» → «Ввести код». Копия сделана на сейчас: после правок нажмите «Обновить», код останется тем же.",ta:1,ro:1,value:code,btns:[copyBtn(),{l:"Закрыть",f:function(){}}]});skipNote(sh.skipped);
   }catch(e){unsay();say("Не получилось опубликовать: нет прав на запись или нет сети",4500)}
 }
 async function loadCode(text){
@@ -1370,7 +1457,7 @@ async function loadCode(text){
   try{
     var s=await DB.doc("shares/"+k).get();
     if(!s.exists){say("Такого кода нет",3000);return}
-    var g=JSON.parse(s.data().data);applySchema(g);
+    var g=JSON.parse(s.data().data);await restoreFiles(g);applySchema(g);
     closeModal();say("Схема загружена: "+g.nodes.length+" веток",2800);
   }catch(e){say("Не удалось загрузить код",3500)}
 }
@@ -1384,7 +1471,7 @@ document.getElementById("shr").onclick=function(){
   var b=[{l:"Новый код",f:function(){pubCode();return false}}];
   if(G.code)b.push({l:"Обновить "+G.code,f:function(){pubCode(G.code);return false}});
   b.push({l:"Ввести код",f:function(){askCode();return false}},{l:"Закрыть",f:function(){}});
-  modal({title:"Поделиться схемой",text:"«Новый код» сохраняет копию схемы и выдаёт код. Другой человек откроет эту же страницу, нажмёт «Поделиться» → «Ввести код» и получит схему. Кто знает код и имеет доступ к странице, прочитает копию, не публикуйте лишнего.",btns:b});
+  modal({title:"Поделиться схемой",text:"«Новый код» сохраняет копию схемы и выдаёт код. Другой человек откроет эту же страницу, нажмёт «Поделиться» → «Ввести код» и получит схему. Вложенные файлы (до 10 МБ каждый) загружаются на сервер и открываются у получателя. Кто знает код и имеет доступ к странице, прочитает копию, не публикуйте лишнего.",btns:b});
 };
 document.getElementById("exp").onclick=function(){
   modal({title:"Экспорт",text:"Скопируйте текст и сохраните в файл или заметки. Чтобы вернуть схему — вставьте его в «Импорт».",ta:1,ro:1,value:snapOf(),btns:[
