@@ -147,6 +147,8 @@ body.ctrl .hit:hover+*{opacity:1}
 .pn .note{color:var(--mut);font-size:12px;margin:10px 0 0}
 @media (max-width:700px){.pn{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:16px 16px 0 0}}
 [data-dev=mobile] .pn{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:16px 16px 0 0}
+.elb{font-size:12px;fill:var(--fg);text-anchor:middle;paint-order:stroke;stroke:var(--bg1);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.pn label select{display:block;width:100%;box-sizing:border-box;margin-top:3px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
 </style>
 </head>
 <body>
@@ -159,6 +161,7 @@ body.ctrl .hit:hover+*{opacity:1}
 <div class="zc"><button class="btn" id="zout" title="Отдалить">−</button><button class="btn" id="zl" title="Масштаб 100%">100%</button><button class="btn" id="zin" title="Приблизить">+</button><button class="btn" id="fit" title="Показать всё">Вписать</button></div>
 <div class="zc ls"><button class="btn" id="lsOld">Старые линии</button><button class="btn" id="lsNew">Новые линии</button></div>
 <button class="btn" id="dv" title="Определение устройства: авто / ПК / телефон">Авто</button>
+<button class="btn" id="pb" title="Метки: быстрые переходы по схеме">Метки</button>
 <button class="btn" id="shr" title="Поделиться схемой по коду">Поделиться</button>
 <button class="btn" id="exp" title="Сохранить схему текстом">Экспорт</button>
 <button class="btn" id="imp" title="Загрузить схему">Импорт</button>
@@ -192,6 +195,7 @@ var wrap=document.getElementById("wrap"),stage=document.getElementById("stage"),
     menuEl=document.getElementById("menu"),toast=document.getElementById("toast"),zl=document.getElementById("zl"),
     els={},links={},connecting=null,cside=null,cdrag=null,tmp=null,pan=null,NS="http://www.w3.org/2000/svg";
 function color(d){return"hsl("+((d*58+215)%360)+",85%,62%)"}
+function nodeColor(n,D){var c=n.ty&&G.cats&&G.cats.filter(function(x){return x.id===n.ty})[0];return c?c.color:color(D[n.id])}
 function byId(id){return G.nodes.filter(function(n){return n.id===id})[0]}
 function kidsOf(id){return G.edges.filter(function(e){return e[0]===id}).map(function(e){return e[1]})}
 function hasParent(id){return G.edges.some(function(e){return e[1]===id})}
@@ -446,6 +450,7 @@ function pump(){
       if(L.want!==q[5]||!L.v.parentNode||G.ls==="old")continue;
       var m=ortho(q[1],q[2],q[4],DIRN[q[3]])||ortho(q[1],q[2],[],DIRN[q[3]]);
       L.pts=q[6](m);L.sig=q[5];
+      if(L.tx){var mp=polyMid(L.pts);L.tx.setAttribute("x",mp[0]);L.tx.setAttribute("y",mp[1]+4)}
       var d=pathD(L.pts);L.v.setAttribute("d",d);L.h.setAttribute("d",d);
     }
     if(queue.length)setTimeout(step,0);else pumping=false;
@@ -528,7 +533,7 @@ function fput(id,blob){return idb().then(function(db){return new Promise(functio
 function fget(id){return idb().then(function(db){return new Promise(function(res,rej){var q=db.transaction("f").objectStore("f").get(id);q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})})}
 function fdel(id){idb().then(function(db){db.transaction("f","readwrite").objectStore("f").delete(id)}).catch(function(){})}
 var dEl=document.createElement("div");dEl.className="pn";
-dEl.innerHTML='<div class="ph"><h2>Описание и файлы</h2><button class="btn pc" title="Закрыть">✕</button></div><label>Название<input class="ptl" spellcheck="false"></label><label>Описание<textarea class="dt" placeholder="Что здесь делается, заметки, условия…" spellcheck="false"></textarea></label><h3>Вложения</h3><div class="al"></div><div class="lr"><input class="lu" placeholder="https://… ссылка на документ"><input class="ln" placeholder="Название (необязательно)"><button class="btn la">Добавить</button></div><div class="row"><button class="btn bf">📎 Файл</button><button class="btn bl">🔗 Ссылка</button></div><p class="note">Файлы хранятся только в этом браузере и не попадают в экспорт и коды. Ссылки и описание передаются.</p><input type="file" multiple hidden>';
+dEl.innerHTML='<div class="ph"><h2>Описание и файлы</h2><button class="btn pc" title="Закрыть">✕</button></div><label>Название<input class="ptl" spellcheck="false"></label><label class="tyl">Тип<select class="pty"></select></label><label>Описание<textarea class="dt" placeholder="Что здесь делается, заметки, условия…" spellcheck="false"></textarea></label><h3>Вложения</h3><div class="al"></div><div class="lr"><input class="lu" placeholder="https://… ссылка на документ"><input class="ln" placeholder="Название (необязательно)"><button class="btn la">Добавить</button></div><div class="row"><button class="btn bf">📎 Файл</button><button class="btn bl">🔗 Ссылка</button></div><p class="note">Файлы хранятся только в этом браузере и не попадают в экспорт и коды. Ссылки и описание передаются.</p><input type="file" multiple hidden>';
 document.body.appendChild(dEl);
 var dn=null,dTimer=null,dUrls=[];
 function dq(s){return dEl.querySelector(s)}
@@ -537,6 +542,9 @@ function newId(){return Math.random().toString(36).slice(2,10)+Date.now().toStri
 function openDetails(n){
   hideMenu();dn=n;if(!n.a)n.a=[];
   dq(".ptl").value=n.t||"";dq(".dt").value=n.d||"";dq(".lr").classList.remove("on");
+  var ty=dq(".pty"),cs=G.cats||[];dq(".tyl").style.display=cs.length?"":"none";ty.innerHTML="";
+  var o0=document.createElement("option");o0.value="";o0.textContent="— по уровню —";ty.appendChild(o0);
+  cs.forEach(function(c){var o=document.createElement("option");o.value=c.id;o.textContent=c.name;ty.appendChild(o)});ty.value=n.ty||"";
   dEl.classList.add("on");renderAtt();
 }
 function closeDetails(){
@@ -574,6 +582,7 @@ function renderAtt(){
 }
 dq(".dt").oninput=function(){if(!dn)return;dn.d=this.value;clearTimeout(dTimer);dTimer=setTimeout(function(){save();render()},300)};
 dq(".ptl").oninput=function(){if(!dn)return;dn.t=this.value||"Ветка";clearTimeout(dTimer);dTimer=setTimeout(function(){save();render()},300)};
+dq(".pty").onchange=function(){if(!dn)return;if(this.value)dn.ty=this.value;else delete dn.ty;save();render()};
 dq(".bf").onclick=function(){dq("input[type=file]").click()};
 dq("input[type=file]").onchange=async function(){
   var fs=Array.prototype.slice.call(this.files);this.value="";
@@ -605,6 +614,22 @@ document.addEventListener("keydown",function(e){
     e.preventDefault();openDetails(hov);
   }
 });
+function polyMid(p){var tot=0,i,seg=[];for(i=0;i<p.length-1;i++){var l=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);seg.push(l);tot+=l}var h=tot/2;for(i=0;i<seg.length;i++){if(h<=seg[i]){var t=seg[i]?h/seg[i]:0;return[p[i][0]+(p[i+1][0]-p[i][0])*t,p[i][1]+(p[i+1][1]-p[i][1])*t]}h-=seg[i]}return p[0]}
+function editLabel(e){modal({title:"Подпись линии",text:"Короткий текст на линии, например «создают» или «ведёт в». Пусто — без подписи.",ta:1,value:e[4]||"",ph:"подпись",btns:[{l:"Сохранить",f:function(ta){e[4]=ta.value.trim();save();render()}},{l:"Отмена",f:function(){}}]})}
+function goPin(p){var c=G.cam,r=wrap.getBoundingClientRect();animCam();c.z=Math.min(MAXZ,Math.max(MINZ,p.k||c.z));c.x=r.width/2-p.x*c.z;c.y=r.height/3-p.y*c.z;applyCam();save()}
+function pinsModal(del){
+  var ps=G.pins||[],b=ps.map(function(p){return{l:(del?"✕ ":"")+p.t,d:del,f:function(){if(del){G.pins=G.pins.filter(function(x){return x!==p});save();pinsModal(true);return false}goPin(p)}}});
+  b.push({l:"＋ Метка здесь",f:function(){askPin();return false}});
+  if(ps.length)b.push({l:del?"Готово":"Удалить…",f:function(){pinsModal(!del);return false}});
+  b.push({l:"Закрыть",f:function(){}});
+  modal({title:del?"Удалить метку":"Метки",text:ps.length?(del?"Нажмите на метку, чтобы удалить её.":"Нажмите на метку, чтобы перейти к ней."):"Меток пока нет. Метка запоминает место и масштаб, чтобы быстро вернуться.",btns:b});
+}
+function askPin(){
+  modal({title:"Новая метка",text:"Она запомнит то место и масштаб, которые видны сейчас.",ta:1,ph:"Название метки",btns:[
+    {l:"Добавить",f:function(ta){var t=ta.value.trim();if(!t){say("Введите название",2000);return false}var r=wrap.getBoundingClientRect(),c=G.cam;if(!G.pins)G.pins=[];G.pins.push({id:newId(),x:Math.round((r.width/2-c.x)/c.z),y:Math.round((r.height/3-c.y)/c.z),k:c.z,t:t});save();pinsModal(false);return false}},
+    {l:"Отмена",f:function(){pinsModal(false);return false}}]});
+}
+document.getElementById("pb").onclick=function(){pinsModal(false)};
 function clearActs(){document.querySelectorAll(".nd.act").forEach(function(x){x.classList.remove("act")})}
 document.addEventListener("gesturestart",function(e){e.preventDefault()});
 document.getElementById("mFit").onclick=fit;
@@ -823,7 +848,7 @@ function render(focusId){
   vis.forEach(function(n){
     var el=els[n.id]||(els[n.id]=mkEl(n));
     el.style.transform="translate("+n.x+"px,"+n.y+"px)";el.style.width=nw(n)+"px";el.style.height=nh(n)+"px";
-    el.style.setProperty("--c",color(D[n.id]));
+    el.style.setProperty("--c",nodeColor(n,D));
     var fs=Math.max(8,15*Math.min(nw(n)/W,(n.h||H)/H));el.style.fontSize=fs.toFixed(1)+"px";
     el.classList.toggle("tall",(n.h||H)>=fs*4.6);el.classList.toggle("ac",!!n.ac);
     var sub=el.querySelector(".sub"),full=(n.d||"").replace(/\s+/g," ").trim(),sl=n.h?Math.floor((n.h-fs*1.4-14)/fs):dLines(n),cap=n.h?400:90;
@@ -858,11 +883,11 @@ function render(focusId){
       });
       L.h.addEventListener("contextmenu",function(ev){
         ev.preventDefault();ev.stopPropagation();
-        showMenu(ev,[{i:"⇅",l:"Развернуть стрелку",f:function(){var a=e[0],sa=e[2]||"r",sb=e[3]||"l";e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;save();render()}},{i:"✂",l:"Разорвать связь",d:1,f:function(){delEdge(e[0],e[1])}}]);
+        showMenu(ev,[{i:"✎",l:"Подпись…",f:function(){editLabel(e)}},{i:"⇅",l:"Развернуть стрелку",f:function(){var a=e[0],sa=e[2]||"r",sb=e[3]||"l";e[0]=e[1];e[1]=a;e[2]=sb;e[3]=sa;save();render()}},{i:"✂",l:"Разорвать связь",d:1,f:function(){delEdge(e[0],e[1])}}]);
       });
       svg.insertBefore(L.v,svg.firstChild);svg.appendChild(L.h);svg.appendChild(L.c0);svg.appendChild(L.c1);svg.appendChild(L.ar);links[key]=L;
     }
-    var sa=e[2]||"r",sb=e[3]||"l",p1=anchor(a,sa),p2=anchor(b,sb),col=color(D[e[1]]),d=edgePath(L,a,b,sa,sb,p1,p2);
+    var sa=e[2]||"r",sb=e[3]||"l",p1=anchor(a,sa),p2=anchor(b,sb),col=nodeColor(b,D),d=edgePath(L,a,b,sa,sb,p1,p2);
     L.v.setAttribute("d",d);L.h.setAttribute("d",d);L.v.setAttribute("stroke",col);
     L.c0.setAttribute("cx",p1[0]+NRM[sa][0]*12);L.c0.setAttribute("cy",p1[1]+NRM[sa][1]*12);
     L.c1.setAttribute("cx",p2[0]+NRM[sb][0]*24);L.c1.setAttribute("cy",p2[1]+NRM[sb][1]*24);
@@ -870,8 +895,14 @@ function render(focusId){
     var nv=NRM[sb],qx=-nv[1],qy=nv[0];
     L.ar.setAttribute("d","M"+p2[0]+","+p2[1]+" L"+(p2[0]+nv[0]*12+qx*6)+","+(p2[1]+nv[1]*12+qy*6)+" L"+(p2[0]+nv[0]*12-qx*6)+","+(p2[1]+nv[1]*12-qy*6)+" Z");
     L.ar.style.fill=col;
+    if(e[4]){
+      if(!L.tx){L.tx=document.createElementNS(NS,"text");L.tx.setAttribute("class","elb");svg.appendChild(L.tx)}
+      L.tx.textContent=e[4];
+      var mp=(G.ls==="old"||!L.pts)?[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2]:polyMid(L.pts);
+      L.tx.setAttribute("x",mp[0]);L.tx.setAttribute("y",mp[1]+4);
+    }else if(L.tx){L.tx.remove();L.tx=null}
   });
-  for(var k in links)if(!keep[k]){links[k].v.remove();links[k].h.remove();links[k].c0.remove();links[k].c1.remove();links[k].ar.remove();delete links[k]}
+  for(var k in links)if(!keep[k]){links[k].v.remove();links[k].h.remove();links[k].c0.remove();links[k].c1.remove();links[k].ar.remove();if(links[k].tx)links[k].tx.remove();delete links[k]}
   if(focusId&&els[focusId]){var t2=els[focusId].querySelector(".t");t2.contentEditable="true";t2.focus();getSelection().selectAllChildren(t2)}
 }
 var mEl=document.createElement("div");mEl.className="modal";
@@ -903,7 +934,7 @@ function applySchema(g){
   g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;
   if(connecting)endConnect();queue.length=0;
   for(var i in els)els[i].remove();
-  for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove()}
+  for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
   els={};links={};G=g;uid=0;G.nodes.forEach(function(n){uid=Math.max(uid,n.id)});
   save();applyCam();render();updLS();
 }
@@ -984,7 +1015,7 @@ document.getElementById("imp").onclick=function(){
         if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
         g.cam=g.cam||{x:60,y:60,z:1};
         if(connecting)endConnect();
-        for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove()}
+        for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
         els={};links={};G=g;uid=0;G.nodes.forEach(function(n){uid=Math.max(uid,n.id)});
         save();applyCam();render();say("Схема загружена",2000);
       }catch(e){say("Это не похоже на сохранённую схему",2500);return false}
@@ -996,7 +1027,7 @@ document.getElementById("reset").onclick=function(){
 };
 function doReset(){
   if(connecting)endConnect();
-  for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove()}
+  for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
   els={};links={};G=def();animCam();applyCam();save();render();
 };
 applyCam();render();applyDev();updLS();
