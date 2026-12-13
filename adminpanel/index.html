@@ -89,7 +89,7 @@ function render(){
   items.forEach(function(it){
     var b=document.createElement("button");b.className="it";b.setAttribute("aria-current",it.id===sel);
     var c=document.createElement("b");c.textContent=codes[it.id]||"••••-••••";b.appendChild(c);
-    [(it.title||"Без названия")+", веток: "+it.n+(it.at?", "+new Date(it.at).toLocaleString("ru"):""),it.note].forEach(function(t){
+    [(it.name&&it.name!=="-"?it.name+": ":"")+(it.title||"Без названия")+", веток: "+it.n+(it.at?", "+new Date(it.at).toLocaleString("ru"):""),it.note].forEach(function(t){
       if(!t)return;var s=document.createElement("span");s.textContent=t;b.appendChild(s)});
     b.onclick=function(){open(it)};$("list").appendChild(b);
   });
