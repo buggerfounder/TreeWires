@@ -184,6 +184,13 @@ body.ctrl .hit:hover+*{opacity:1}
 .seg .btn{flex:1}
 body.nodots .wrap{background-image:none!important}
 .seg{flex-wrap:wrap}
+body.nohint header .hint{display:none!important}
+body.nohint #prog{margin-right:auto}
+h1{cursor:text}
+.tyb{position:absolute;left:1.5em;top:-.85em;max-width:calc(100% - 4em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px;border-radius:9px;background:var(--c);font-size:.72em;font-weight:700;line-height:1.7;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.st input.tx1,.tr input[type=text]{width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px}
+.tr{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.tr input[type=color]{flex:none;width:38px;height:36px;padding:0;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer}
 </style>
 </head>
 <body>
@@ -591,6 +598,60 @@ function drawFx(a,t,col){
 }
 addEventListener("resize",startFx);
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change",startFx);
+/* ---------- заголовок, подсказка, типы ---------- */
+function applyTitle(){
+  var t=G.title||"Дерево веток";
+  document.querySelector("h1").textContent=t;document.title=t;
+  document.body.classList.toggle("nohint",!!G.nohint);
+}
+function setHint(show){G.nohint=!show;save();applyTitle();stEl.querySelector("#sHint").checked=show}
+document.addEventListener("keydown",function(e){
+  if(e.key!=="F6")return;e.preventDefault();setHint(!!G.nohint);
+  say(G.nohint?"Пояснение скрыто · F6 — вернуть":"Пояснение показано",1800);
+});
+function addType(name){
+  name=name.trim().slice(0,40);if(!name)return null;
+  if(!G.cats)G.cats=[];
+  var c=G.cats.filter(function(x){return x.name.toLowerCase()===name.toLowerCase()})[0];
+  if(!c){c={id:newId(),name:name,color:PCOL[G.cats.length%PCOL.length]};G.cats.push(c);save()}
+  return c;
+}
+function setType(ns,id){ns.forEach(function(n){if(id)n.ty=id;else delete n.ty});save();render()}
+function delType(c){
+  G.cats=G.cats.filter(function(x){return x!==c});
+  setType(G.nodes.filter(function(n){return n.ty===c.id}),"");renderTypes();
+}
+function renderTypes(){
+  var box=stEl.querySelector("#sTypes");box.innerHTML="";
+  (G.cats||[]).forEach(function(c){
+    var row=document.createElement("div");row.className="tr";
+    var col=document.createElement("input");col.type="color";col.value=c.color;col.title="Цвет типа";
+    col.oninput=function(){c.color=col.value;save();render()};
+    var nm=document.createElement("input");nm.type="text";nm.value=c.name;nm.maxLength=40;nm.setAttribute("aria-label","Название типа");
+    nm.oninput=function(){if(nm.value.trim()){c.name=nm.value.trim();save();render()}};
+    nm.onblur=function(){nm.value=c.name};
+    var del=document.createElement("button");del.className="btn dn";del.textContent="✕";del.title="Удалить тип";
+    del.onclick=function(){
+      var used=G.nodes.filter(function(n){return n.ty===c.id}).length;
+      if(!used){delType(c);return}
+      modal({title:"Удалить тип «"+c.name+"»?",text:"Веток с этим типом: "+used+". Сами ветки останутся, но без типа.",btns:[{l:"Удалить",d:1,f:function(){delType(c)}},{l:"Отмена",f:function(){}}]});
+    };
+    row.appendChild(col);row.appendChild(nm);row.appendChild(del);box.appendChild(row);
+  });
+}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
+function askType(ns,after){
+  modal({title:"Новый тип",ta:1,ph:"Например: магия",btns:[
+    {l:"Добавить",f:function(ta){var c=addType(ta.value);if(!c){say("Введите название",1800);return false}setType(ns,c.id);if(after)after()}},
+    {l:"Отмена",f:function(){if(after)after()}}]});
+}
+function typeMenu(e,ns){
+  var same=function(id){return ns.every(function(n){return(n.ty||"")===id})};
+  var it=[{i:same("")?"●":"○",l:"Без типа",f:function(){setType(ns,"")}}];
+  (G.cats||[]).forEach(function(c){it.push({i:same(c.id)?"●":"○",l:esc(c.name),f:function(){setType(ns,c.id)}})});
+  it.push("-",{i:"＋",l:"Новый тип…",f:function(){askType(ns)}},{i:"⚙",l:"Изменить типы…",f:openSettings});
+  showMenu(e,it);
+}
 var BGS=[
   {id:"",name:"Стандартный"},
   {id:"#f4f5f7",name:"Светло-серый"},
@@ -601,7 +662,7 @@ var BGS=[
   {id:"#10231b",name:"Тёмный лес"}
 ];
 var stEl=document.createElement("div");stEl.className="modal";
-stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><div class="mr"><button class="btn sok">Готово</button></div></div>';
+stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Заголовок</h4><input type="text" class="tx1" id="sTitle" maxlength="60" placeholder="Дерево веток" spellcheck="false"><label class="tg">Пояснение управления (F6)<input type="checkbox" id="sHint"></label><h4>Типы веток</h4><div id="sTypes"></div><div class="tr"><input type="text" id="sNewT" maxlength="40" placeholder="Новый тип, например «магия»" spellcheck="false"><button class="btn" id="sAddT">Добавить</button></div><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><div class="mr"><button class="btn sok">Готово</button></div></div>';
 document.body.appendChild(stEl);
 var THEME0=document.documentElement.getAttribute("data-theme");
 function applyBg(){
@@ -635,6 +696,7 @@ function openSettings(){
   stq("#sDots").checked=!(G.bg&&G.bg.nodots);
   stq("#sSnap").checked=!!G.snap;
   markAnim();
+  stq("#sTitle").value=G.title||"";stq("#sHint").checked=!G.nohint;stq("#sNewT").value="";renderTypes();
   stq("#sLines").checked=G.ls!=="old";
   stEl.classList.add("on");
 }
@@ -645,6 +707,13 @@ stq(".sok").onclick=closeSettings;
 stq("#sDots").onchange=function(){setBg("nodots",!this.checked)};
 function markAnim(){var a=(G.bg&&G.bg.anim)||"";stEl.querySelectorAll("[data-a]").forEach(function(b){b.classList.toggle("on",b.dataset.a===a)})}
 stEl.querySelectorAll("[data-a]").forEach(function(b){b.onclick=function(){setBg("anim",b.dataset.a);markAnim()}});
+stq("#sTitle").oninput=function(){G.title=this.value.trim();save();applyTitle()};
+stq("#sHint").onchange=function(){setHint(this.checked)};
+function addFromInput(){var i=stq("#sNewT");if(addType(i.value)){i.value="";renderTypes();render()}i.focus()}
+stq("#sAddT").onclick=addFromInput;
+stq("#sNewT").onkeydown=function(e){if(e.key==="Enter")addFromInput()};
+document.querySelector("h1").title="Двойной клик — переименовать";
+document.querySelector("h1").ondblclick=function(){openSettings();stq("#sTitle").select()};
 stq("#sSnap").onchange=function(){G.snap=this.checked;save()};
 stq("#sLines").onchange=function(){setLS(this.checked?"new":"old")};
 stEl.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){G.dev=b.dataset.d;save();applyDev()}});
@@ -670,9 +739,9 @@ function newId(){return Math.random().toString(36).slice(2,10)+Date.now().toStri
 function openDetails(n){
   hideMenu();dn=n;if(!n.a)n.a=[];
   dq(".ptl").value=n.t||"";dq(".dt").value=n.d||"";dq(".lr").classList.remove("on");
-  var ty=dq(".pty"),cs=G.cats||[];dq(".tyl").style.display=cs.length?"":"none";ty.innerHTML="";
+  var ty=dq(".pty"),cs=G.cats||[];ty.innerHTML="";
   var o0=document.createElement("option");o0.value="";o0.textContent="— по уровню —";ty.appendChild(o0);
-  cs.forEach(function(c){var o=document.createElement("option");o.value=c.id;o.textContent=c.name;ty.appendChild(o)});ty.value=n.ty||"";
+  cs.forEach(function(c){var o=document.createElement("option");o.value=c.id;o.textContent=c.name;ty.appendChild(o)});var o1=document.createElement("option");o1.value="+";o1.textContent="＋ Новый тип…";ty.appendChild(o1);ty.value=n.ty||"";
   dEl.classList.add("on");renderAtt();
 }
 function closeDetails(){
@@ -710,7 +779,7 @@ function renderAtt(){
 }
 dq(".dt").oninput=function(){if(!dn)return;dn.d=this.value;clearTimeout(dTimer);dTimer=setTimeout(function(){save();render()},300)};
 dq(".ptl").oninput=function(){if(!dn)return;dn.t=this.value||"Ветка";clearTimeout(dTimer);dTimer=setTimeout(function(){save();render()},300)};
-dq(".pty").onchange=function(){if(!dn)return;if(this.value)dn.ty=this.value;else delete dn.ty;save();render()};
+dq(".pty").onchange=function(){if(!dn)return;if(this.value==="+"){var m=dn;this.value=m.ty||"";askType([m],function(){if(dn===m)openDetails(m)});return}if(this.value)dn.ty=this.value;else delete dn.ty;save();render()};
 dq(".bf").onclick=function(){dq("input[type=file]").click()};
 dq("input[type=file]").onchange=async function(){
   var fs=Array.prototype.slice.call(this.files);this.value="";
@@ -923,6 +992,7 @@ function groupItems(){
   return[
     {i:"✓",l:allDone?"Снять отметки «сделано» ("+ids.length+")":"Отметить сделанными ("+ids.length+")",f:function(){ns.forEach(function(n){n.done=!allDone});save();render()}},
     {i:allAc?"⇤":"≣",l:allAc?"Текст по левому краю":"Текст по центру",f:function(){ns.forEach(function(n){n.ac=!allAc});save();render()}},
+    {i:"◆",l:"Тип для выбранных…",f:function(){typeMenu({clientX:parseInt(menuEl.style.left),clientY:parseInt(menuEl.style.top)},ns)}},
     {i:"○",l:"Снять выделение",f:function(){clearSel();render()}},
     "-",
     {i:"✕",l:"Удалить выбранные ("+ids.length+")",d:1,f:delSel}
@@ -1021,6 +1091,7 @@ function mkEl(n){
       {i:"⤳",l:"Соединить с…",f:function(){startConnect(n)}},
       {i:"✓",l:n.done?"Снять отметку «сделано»":"Отметить сделанным",f:function(){toggleDone(n)}},
       {i:n.ac?"⇤":"≣",l:n.ac?"Текст по левому краю":"Текст по центру",f:function(){n.ac=!n.ac;save();render()}},
+      {i:"◆",l:"Тип…",f:function(){typeMenu(e,[n])}},
       {i:"★",l:n.root?"Главная ветка (корень)":"Сделать главной (корнем)",f:function(){makeRoot(n)}},
       {i:"📝",l:"Описание и файлы…",f:function(){openDetails(n)}},
       {i:"✎",l:"Переименовать",f:edit}
@@ -1090,6 +1161,8 @@ function render(focusId){
     var ck=el.querySelector(".ck");
     if(n.done&&!ck){ck=document.createElement("span");ck.className="ck";ck.textContent="✓";el.querySelector(".in").appendChild(ck)}else if(!n.done&&ck)ck.remove();
     var t=el.querySelector(".t");if(document.activeElement!==t)t.textContent=n.t;
+    var cat=n.ty&&(G.cats||[]).filter(function(x){return x.id===n.ty})[0],tb=el.querySelector(".tyb");
+    if(cat){if(!tb){tb=document.createElement("span");tb.className="tyb";el.querySelector(".in").appendChild(tb)}tb.textContent=cat.name;tb.style.color=ink(cat.color)}else if(tb)tb.remove();
     var has=!!(n.a&&n.a.length),dsc=el.querySelector(".dsc");
     if(has&&!dsc){dsc=document.createElement("span");dsc.className="dsc";dsc.onclick=function(ev){ev.stopPropagation();openDetails(n)};el.querySelector(".in").appendChild(dsc)}
     else if(!has&&dsc)dsc.remove();
@@ -1135,7 +1208,7 @@ function render(focusId){
     }else if(L.tx){L.tx.remove();L.tx=null}
   });
   for(var k in links)if(!keep[k]){links[k].v.remove();links[k].h.remove();links[k].c0.remove();links[k].c1.remove();links[k].ar.remove();if(links[k].tx)links[k].tx.remove();delete links[k]}
-  renderPins();
+  renderPins();applyTitle();
   if(focusId&&els[focusId]){var t2=els[focusId].querySelector(".t");t2.contentEditable="true";t2.focus();getSelection().selectAllChildren(t2)}
 }
 var mEl=document.createElement("div");mEl.className="modal";
@@ -1161,10 +1234,10 @@ try{if(window.claude&&claude.use)claude.use("db").then(function(d){DB=d}).catch(
 function copyBtn(){return{l:"Копировать",f:function(ta){ta.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}say(ok?"Скопировано":"Нажмите Ctrl+C",2000);return false}}}
 function genCode(){var al="ABCDEFGHJKMNPQRSTUVWXYZ23456789",a=new Uint8Array(8),s="";crypto.getRandomValues(a);for(var i=0;i<8;i++)s+=al[a[i]%al.length];return s.slice(0,4)+"-"+s.slice(4)}
 function plainCode(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"")}
-function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.bg;delete c.snap;delete c.code;delete c.shareKey;return JSON.stringify(c)}
+function snapOf(){var c=JSON.parse(JSON.stringify(G));delete c.dev;delete c.bg;delete c.snap;delete c.nohint;delete c.code;delete c.shareKey;return JSON.stringify(c)}
 function applySchema(g){
   if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
-  g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;
+  g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;g.nohint=G.nohint;
   if(connecting)endConnect();queue.length=0;
   for(var i in els)els[i].remove();
   for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
@@ -1246,7 +1319,7 @@ document.getElementById("imp").onclick=function(){
       try{
         var g=JSON.parse(ta.value);
         if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
-        g.cam=g.cam||{x:60,y:60,z:1};g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;
+        g.cam=g.cam||{x:60,y:60,z:1};g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;g.nohint=G.nohint;
         if(connecting)endConnect();
         for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
         els={};links={};G=g;uid=0;G.nodes.forEach(function(n){uid=Math.max(uid,n.id)});
@@ -1261,7 +1334,7 @@ document.getElementById("reset").onclick=function(){
 function doReset(){
   if(connecting)endConnect();
   for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
-  var dv=G.dev,bg=G.bg,sn=G.snap;els={};links={};G=def();G.dev=dv;G.bg=bg;G.snap=sn;animCam();applyCam();save();render();
+  var dv=G.dev,bg=G.bg,sn=G.snap,nh0=G.nohint;els={};links={};G=def();G.dev=dv;G.bg=bg;G.snap=sn;G.nohint=nh0;animCam();applyCam();save();render();
 };
 applyBg();applyCam();render();applyDev();
 if(DEV==="mobile")say("Один палец — двигать · два — масштаб · коснитесь ветки — кнопки · удерживайте — меню",5000);
