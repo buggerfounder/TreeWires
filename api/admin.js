@@ -30,6 +30,78 @@ async function allCodes() {
   return [...set];
 }
 
+async function scan(prefix) {
+  const set = new Set();
+  let cur = "0";
+  do {
+    const [next, keys] = await redis(["SCAN", cur, "MATCH", prefix + "*", "COUNT", 500]);
+    keys.forEach((k) => set.add(k.slice(prefix.length)));
+    cur = String(next);
+  } while (cur !== "0");
+  return [...set].sort();
+}
+
+async function canvases(login) {
+  const flat = (await redis(["HGETALL", "cmeta:" + login])) || [], items = [];
+  for (let i = 0; i < flat.length; i += 2) items.push({ id: flat[i], ...JSON.parse(flat[i + 1]) });
+  return items.sort((a, b) => b.at - a.at);
+}
+
+// действия с аккаунтами (все начинаются с "u:")
+async function accounts(body, res) {
+  const out = (status, j) => res.status(status).json(j);
+  if (body.action === "u:list") {
+    const items = [];
+    for (const login of await scan("user:")) {
+      const u = JSON.parse(await redis(["GET", "user:" + login]));
+      items.push({ login, del: u.del || 0, n: await redis(["HLEN", "cmeta:" + login]) });
+    }
+    return out(200, { items });
+  }
+  const login = String(body.login || ""), key = "user:" + login, meta = "cmeta:" + login;
+  const raw = await redis(["GET", key]);
+  if (!raw) return out(404, { error: "Аккаунта уже нет. Обновите список" });
+  const u = JSON.parse(raw);
+
+  if (body.action === "u:canvases") return out(200, { items: await canvases(login) });
+  if (body.action === "u:delete" || body.action === "u:restore") {
+    if (body.action === "u:delete") u.del = Date.now(); else delete u.del;
+    await redis(["SET", key, JSON.stringify(u)]);
+    return out(200, {});
+  }
+  if (body.action === "u:password") {
+    const pass = String(body.newPassword || "");
+    if (pass.length < 8 || pass.length > 100) return out(400, { error: "Пароль: от 8 до 100 символов" });
+    u.salt = crypto.randomBytes(16).toString("hex");
+    u.h = crypto.scryptSync(pass, u.salt, 32).toString("hex");
+    await redis(["SET", key, JSON.stringify(u)]);
+    return out(200, {});
+  }
+  if (body.action === "u:purge") {
+    if (!u.del) return out(400, { error: "Сначала удалите аккаунт обычным способом" });
+    for (const c of await canvases(login)) await redis(["DEL", "cdata:" + login + ":" + c.id]);
+    await redis(["DEL", meta]);
+    await redis(["DEL", key]);
+    return out(200, {});
+  }
+
+  const id = String(body.id || ""), old = await redis(["HGET", meta, id]);
+  if (!old) return out(404, { error: "Холста уже нет" });
+  const m = JSON.parse(old), dataKey = "cdata:" + login + ":" + id;
+  if (body.action === "u:preview") return out(200, { data: await redis(["GET", dataKey]) });
+  if (body.action === "u:cdelete" || body.action === "u:crestore") {
+    if (body.action === "u:cdelete") m.del = Date.now(); else delete m.del;
+    await redis(["HSET", meta, id, JSON.stringify(m)]);
+    return out(200, {});
+  }
+  if (body.action === "u:cpurge") {
+    await redis(["HDEL", meta, id]);
+    await redis(["DEL", dataKey]);
+    return out(200, {});
+  }
+  return out(400, { error: "Неизвестное действие" });
+}
+
 async function list() {
   const codes = await allCodes();
   const flat = (await redis(["HGETALL", NOTES])) || [];
@@ -73,6 +145,7 @@ module.exports = async (req, res) => {
       return res.status(401).json({ error: "Неверный пароль" });
     }
 
+    if (String(body.action).startsWith("u:")) return await accounts(body, res);
     if (body.action === "list") return res.status(200).json({ items: await list() });
 
     const code = (await allCodes()).find((c) => idOf(c) === body.id);
