@@ -7,6 +7,18 @@ const TTL = 60 * 60 * 24 * 180; // коды живут 180 дней, каждо�
 const MAX = 400000;             // максимальный размер схемы, символов
 const AL = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
+const { keyName, rename, findKey, INDEX } = require("./_codes");
+
+// ник берётся только из проверенной сессии, а не из того, что прислал браузер
+async function nickOf(token) {
+  if (!token) return null;
+  const hash = require("crypto").createHash("sha256").update(String(token)).digest("hex");
+  const [user, salt] = String((await redis(["GET", "sess:" + hash])) || "").split("|");
+  if (!user) return null;
+  const rec = JSON.parse((await redis(["GET", "user:" + user])) || "null");
+  return rec && !rec.del && rec.salt === salt ? user : null;
+}
+
 async function redis(cmd) {
   const r = await fetch(URL_, {
     method: "POST",
@@ -34,7 +46,8 @@ module.exports = async (req, res) => {
     if (req.method === "GET") {
       const code = plain(req.query.code);
       if (code.length !== 8) return res.status(400).json({ error: "Неверный код" });
-      const v = await redis(["GET", "share:" + code]);
+      const found = await findKey(redis, code);
+      const v = found && (await redis(["GET", found]));
       if (!v) return res.status(404).json({ error: "Такого кода нет" });
       return res.status(200).json({ data: JSON.parse(v).data });
     }
@@ -51,24 +64,30 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: "Это не похоже на схему" });
       }
 
-      let code = plain(body.code), key;
+      let code = plain(body.code), key, dbKey;
+      const nick = await nickOf(body.token);
       if (code) {
         // обновление: нужен ключ создателя
-        const old = await redis(["GET", "share:" + code]);
+        dbKey = await findKey(redis, code);
+        const old = dbKey && (await redis(["GET", dbKey]));
         if (!old) return res.status(404).json({ error: "Такого кода нет" });
         const o = JSON.parse(old);
         if (!body.key || body.key !== o.key)
           return res.status(403).json({ error: "Обновить может только тот, кто создал код" });
         key = o.key;
+        // анонимный код получает ник, когда автор обновляет его после входа
+        if (nick && dbKey === keyName("-", code)) dbKey = await rename(redis, code, dbKey, keyName(nick, code));
       } else {
         for (let i = 0; i < 5 && !code; i++) {
           const c = rnd(8);
-          if (!(await redis(["EXISTS", "share:" + c]))) code = c;
+          if (!(await findKey(redis, c))) code = c;
         }
         if (!code) return res.status(500).json({ error: "Не удалось создать код" });
         key = rnd(32);
+        dbKey = keyName(nick || "-", code);
+        await redis(["HSET", INDEX, code, dbKey]);
       }
-      await redis(["SET", "share:" + code, JSON.stringify({ data, key, at: Date.now() }), "EX", TTL]);
+      await redis(["SET", dbKey, JSON.stringify({ data, key, at: Date.now() }), "EX", TTL]);
       return res.status(200).json({ code: code.slice(0, 4) + "-" + code.slice(4), key });
     }
 
