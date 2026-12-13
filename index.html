@@ -975,7 +975,7 @@ function renderAtt(){
     rm.onclick=function(){if(a.k==="f")fdel(a.id);dn.a.splice(i,1);save();renderAtt();render()};
     row.appendChild(rm);
     if(a.k==="l"){
-      var o=document.createElement("a");o.className="btn";o.textContent="Открыть";o.href=a.url;o.target="_blank";o.rel="noopener noreferrer";row.insertBefore(o,rm);
+      var su=safeUrl(a.url);if(su){var o=document.createElement("a");o.className="btn";o.textContent="Открыть";o.href=su;o.target="_blank";o.rel="noopener noreferrer";row.insertBefore(o,rm)}else sm.textContent="ссылка скрыта: небезопасный адрес";
     }else{
       fget(a.id).then(function(b){
         var have=b,size=fmtSize(a.size||0);
@@ -990,7 +990,7 @@ function renderAtt(){
         var ob=document.createElement("button");ob.className="btn";ob.textContent="Открыть";
         ob.onclick=function(){
           var w=window.open("","_blank");
-          blobNow().then(function(x){var u=URL.createObjectURL(x);if(w)w.location.href=u;else window.open(u,"_blank");setTimeout(function(){URL.revokeObjectURL(u)},60000)}).catch(function(e){if(w)w.close();fail(e)});
+          blobNow().then(function(x){var u=URL.createObjectURL(openBlob(x));if(w)w.location.href=u;else window.open(u,"_blank");setTimeout(function(){URL.revokeObjectURL(u)},60000)}).catch(function(e){if(w)w.close();fail(e)});
         };
         var db=document.createElement("button");db.className="btn";db.textContent="Скачать";
         db.onclick=function(){blobNow().then(function(x){var u=URL.createObjectURL(x),y=document.createElement("a");y.href=u;y.download=a.name;document.body.appendChild(y);y.click();y.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000)}).catch(fail)};
@@ -1146,7 +1146,7 @@ peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEdito
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
 var VERSION="0.8.0",YEAR="2026";
 var CHANGELOG=[
- {v:"0.8.0",d:"13.12.2026",i:["Готовую линию на ПК можно взять за любой отрезок и перетащить в сторону; Ctrl+ЛКМ по-прежнему удаляет, «Сбросить изгибы» возвращает автомаршрут","Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Конец готовой линии можно плавно вести по краю узла вслед за курсором и оставить в любой точке, в том числе на том же узле"]},
+ {v:"0.8.0",d:"13.12.2026",i:["Готовую линию на ПК можно взять за любой отрезок и перетащить в сторону; Ctrl+ЛКМ по-прежнему удаляет, «Сбросить изгибы» возвращает автомаршрут","Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Защита: ссылки в схемах открываются только если это http(s) или mailto, а файлы с активным содержимым (html, svg) только скачиваются","Конец готовой линии можно плавно вести по краю узла вслед за курсором и оставить в любой точке, в том числе на том же узле"]},
  {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений, разработчики (с Discord) и раздел «Поддержка» в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
  {v:"0.6.0",d:"",i:["Метки на поле: видимые, с названием и цветом, перетаскиваются","Кнопка «Метки» в углу: список, переход к метке и удаление","ПКМ на пустом месте: «Новый узел» и «Новая метка»"]},
  {v:"0.5.0",d:"",i:["Описание узла видно на карточке, редактирование в боковой панели","Вложения: файлы и ссылки","Типы узлов с цветами, подписи на линиях"]},
@@ -1593,6 +1593,10 @@ async function uploadFiles(){
   }
   return bad;
 }
+function safeUrl(u){try{var x=new URL(String(u),location.href);return/^(https?:|mailto:)$/.test(x.protocol)?x.href:""}catch(e){return""}}
+var SAFEOPEN=/^(image\/(png|jpe?g|gif|webp|avif|bmp)|application\/pdf|text\/plain|audio\/(mpeg|mp3|ogg|wav|webm|aac|mp4)|video\/(mp4|webm|ogg))$/i;
+/* html, svg и прочее, что исполняет скрипты, не открывается в браузере, а только скачивается */
+function openBlob(b){var t=(b.type||"").split(";")[0].trim().toLowerCase();return SAFEOPEN.test(t)?b:new Blob([b],{type:"application/octet-stream"})}
 function skipNote(sk){if(sk.length)say("Не поместились и не переданы: "+sk.slice(0,3).join(", ")+(sk.length>3?" и ещё "+(sk.length-3):"")+". Лимит размера кода",7000)}
 function applySchema(g){
   if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
