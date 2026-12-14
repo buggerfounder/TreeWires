@@ -235,6 +235,21 @@ h1{cursor:text}
 .ab .dt2{color:var(--mut);font-size:12px;margin-left:6px}
 .ab ul{margin:4px 0 12px;padding-left:20px}
 .ab li{margin:3px 0;font-size:13px}
+/* телефон: убираем самое тяжёлое для отрисовки — размытие и бесконечные анимации */
+[data-dev=mobile] .in,[data-dev=mobile] .btn,[data-dev=mobile] .menu,[data-dev=mobile] .toast,[data-dev=mobile] .pn,[data-dev=mobile] .pl,[data-dev=mobile] .modal{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+[data-dev=mobile] .in,[data-dev=mobile] .btn{background:var(--menu)}
+[data-dev=mobile] .btn.on{background:rgba(110,160,255,.35)}
+[data-dev=mobile] .link,[data-dev=mobile] h1{animation:none}
+[data-dev=mobile] .nd.root .in{animation:pop .5s cubic-bezier(.2,1.4,.4,1) both}
+[data-dev=mobile] .wrap,[data-dev=mobile] .mbar{touch-action:none}
+/* телефон: шапка в одну строку с прокруткой, подсказка только всплывает при запуске */
+[data-dev=mobile] header{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+[data-dev=mobile] header::-webkit-scrollbar{display:none}
+[data-dev=mobile] header>*{flex:none;white-space:nowrap}
+[data-dev=mobile] header .hint{display:none}
+[data-dev=mobile] h1{max-width:45vw;overflow:hidden;text-overflow:ellipsis}
+[data-dev=mobile] header .btn{min-height:40px}
+[data-dev=mobile] .toast{width:max-content;max-width:88vw;border-radius:16px;text-align:center;box-sizing:border-box;bottom:calc(132px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
@@ -252,7 +267,7 @@ h1{cursor:text}
 <button class="btn" id="imp" title="Загрузить схему">Импорт</button>
 <button class="btn" id="reset">Сбросить</button>
 </header>
-<div class="wrap" id="wrap"><div class="stage" id="stage"><svg id="svg"></svg></div><div class="marq" id="marq"></div><button class="btn pbtn" id="pb" title="Метки">📍 Метки <b id="pcnt">0</b></button><div class="pl" id="pl"></div><button class="btn about" id="ab" title="О проекте: автор, лицензия, список изменений">ⓘ v0.7.0</button></div>
+<div class="wrap" id="wrap"><div class="stage" id="stage"><svg id="svg"></svg></div><div class="marq" id="marq"></div><button class="btn pbtn" id="pb" title="Метки">📍 Метки <b id="pcnt">0</b></button><div class="pl" id="pl"></div><button class="btn about" id="ab" title="О проекте: автор, лицензия, список изменений">ⓘ</button></div>
 <div class="mbar"><button class="btn" id="mAdd">＋ Ветка</button><button class="btn" id="sm">▢ Выделение</button><button class="btn" id="mFit">⌖ Вписать</button></div>
 <div class="menu" id="menu"></div>
 <div class="toast" id="toast"></div>
@@ -312,6 +327,9 @@ function applyCam(){
   wrap.style.backgroundPosition=c.x+"px "+c.y+"px";
   zl.textContent=(c.z>=.1?Math.round(c.z*100):Math.round(c.z*1000)/10)+"%";
 }
+var camRaf=0,drawRaf=0;
+function camSoon(){if(!camRaf)camRaf=requestAnimationFrame(function(){camRaf=0;applyCam()})}
+function renderSoon(){if(!drawRaf)drawRaf=requestAnimationFrame(function(){drawRaf=0;render()})}
 function animCam(){stage.classList.add("anim");clearTimeout(animCam.t);animCam.t=setTimeout(function(){stage.classList.remove("anim")},480)}
 function setZoom(z2,cx,cy,anim){
   var c=G.cam,r=wrap.getBoundingClientRect();z2=Math.min(MAXZ,Math.max(MINZ,z2));
@@ -755,7 +773,8 @@ var hov=null,sel={},mq=null,handledRC=false,marq=document.getElementById("marq")
 var DEV="pc",lastPT=null,tp={},pinching=false,pinch=null,lpT=null,lpFired=0,lastTouch=0,selMode=false,activeUp=null;
 function autoDev(){var t=lastPT?lastPT==="touch":(matchMedia("(pointer:coarse)").matches||(navigator.maxTouchPoints>0&&!matchMedia("(pointer:fine)").matches));return t||innerWidth<640?"mobile":"pc"}
 function applyDev(){
-  var manual=G.dev&&G.dev!=="auto";DEV=manual?G.dev:autoDev();
+  var was=DEV,manual=G.dev&&G.dev!=="auto";DEV=manual?G.dev:autoDev();
+  if(was!==DEV)startFx();
   document.documentElement.dataset.dev=DEV;
   var cur=manual?G.dev:"auto";
   document.querySelectorAll("[data-d]").forEach(function(b){b.classList.toggle("on",b.dataset.d===cur)});
@@ -767,16 +786,18 @@ var fx=document.getElementById("fx"),fxc=fx.getContext("2d"),fxP=[],fxId=0,fxW=0
     still=matchMedia("(prefers-reduced-motion:reduce)");
 function startFx(){
   cancelAnimationFrame(fxId);
-  var a=(G.bg&&G.bg.anim)||"",k=window.devicePixelRatio||1;
+  var a=(G.bg&&G.bg.anim)||"",k=DEV==="mobile"?1:window.devicePixelRatio||1;
   fxW=innerWidth;fxH=innerHeight;fx.width=fxW*k;fx.height=fxH*k;fxc.setTransform(k,0,0,k,0,0);
   if(!a||!fxc)return;
   var n=Math.min(a==="stars"?160:a==="net"?70:40,Math.round(fxW*fxH/(a==="stars"?6000:13000)));
+  if(DEV==="mobile")n=Math.round(n*.7);
   fxP=[];for(var i=0;i<n;i++)fxP.push({x:Math.random()*fxW,y:Math.random()*fxH,vx:Math.random()-.5,vy:Math.random()-.5,r:Math.random(),f:Math.random()*6.28});
   var col=getComputedStyle(document.documentElement).getPropertyValue("--fg").trim();
   if(still.matches){drawFx(a,0,col);return}
   (function step(t){
     fxId=requestAnimationFrame(step);
-    if(t-fxLast<33)return;fxLast=t;drawFx(a,(t||0)/1000,col);
+    var m=DEV==="mobile";
+    if(t-fxLast<(m?50:33)||m&&(pan||pinching||dragging||mq))return;fxLast=t;drawFx(a,(t||0)/1000,col);
   })(0);
 }
 function drawFx(a,t,col){
@@ -800,7 +821,11 @@ function drawFx(a,t,col){
   });
   c.globalAlpha=1;
 }
-addEventListener("resize",startFx);
+addEventListener("resize",function(){
+  /* на телефоне адресная строка прячется и меняет высоту — фон из-за этого не пересоздаём */
+  if(DEV==="mobile"&&innerWidth===fxW&&Math.abs(innerHeight-fxH)<160)return;
+  startFx();
+});
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change",startFx);
 /* ---------- заголовок, подсказка, типы ---------- */
 function applyTitle(){
@@ -1145,8 +1170,9 @@ peq(".pd").onclick=function(){if(peCur)delPin(peCur)};
 peq(".pok").onclick=closePinEditor;
 peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEditor()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
-var VERSION="0.8.0",YEAR="2026";
+var VERSION="0.9.0",YEAR="2026";
 var CHANGELOG=[
+ {v:"0.9.0",d:"14.12.2026",i:["Телефон: быстрее перетаскивание и масштабирование, убраны размытие и часть постоянных анимаций","Телефон: анимация фона стала легче и замирает, пока палец что-то двигает","Телефон: шапка в одну строку с прокруткой, подсказка про жесты только всплывает при запуске"]},
  {v:"0.8.0",d:"13.12.2026",i:["Готовую линию на ПК можно взять за любой отрезок и перетащить в сторону; Ctrl+ЛКМ по-прежнему удаляет, «Сбросить изгибы» возвращает автомаршрут","Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Защита: ссылки в схемах открываются только если это http(s) или mailto, а файлы с активным содержимым (html, svg) только скачиваются","Защита сервера: лимиты на создание кодов и перебор чужих кодов, заголовки безопасности","Конец готовой линии можно плавно вести по краю узла вслед за курсором и оставить в любой точке, в том числе на том же узле"]},
  {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений, разработчики (с Discord) и раздел «Поддержка» в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
  {v:"0.6.0",d:"",i:["Метки на поле: видимые, с названием и цветом, перетаскиваются","Кнопка «Метки» в углу: список, переход к метке и удаление","ПКМ на пустом месте: «Новый узел» и «Новая метка»"]},
@@ -1178,6 +1204,7 @@ var abEl=document.createElement("div");abEl.className="modal";
 })();
 document.body.appendChild(abEl);
 function closeAbout(){abEl.classList.remove("on")}
+document.getElementById("ab").textContent="ⓘ v"+VERSION;
 document.getElementById("ab").onclick=function(){abEl.classList.add("on")};
 abEl.querySelector(".abx").onclick=closeAbout;
 abEl.querySelectorAll(".dc").forEach(function(el){el.onclick=function(){
@@ -1228,7 +1255,7 @@ wrap.addEventListener("pointermove",function(e){
   var k=Object.keys(tp);if(k.length<2)return;
   var a=tp[k[0]],b=tp[k[1]],r=wrap.getBoundingClientRect(),c=G.cam,
       cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top,z=Math.min(MAXZ,Math.max(MINZ,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));
-  c.z=z;c.x=cx-pinch.wx*z;c.y=cy-pinch.wy*z;applyCam();
+  c.z=z;c.x=cx-pinch.wx*z;c.y=cy-pinch.wy*z;camSoon();
 },true);
 function tEnd(e){
   if(!tp[e.pointerId])return;delete tp[e.pointerId];lpCancel();
@@ -1268,7 +1295,7 @@ function updateMarq(e){
   marq.style.width=(x1-x0)+"px";marq.style.height=(y1-y0)+"px";
   var ax=(x0-wr.left-c.x)/c.z,ay=(y0-wr.top-c.y)/c.z,bx=(x1-wr.left-c.x)/c.z,by=(y1-wr.top-c.y)/c.z,ns=mq.add?Object.assign({},mq.base):{};
   G.nodes.forEach(function(n){if(els[n.id]&&n.x<bx&&n.x+nw(n)>ax&&n.y<by&&n.y+nh(n)>ay)ns[n.id]=1});
-  sel=ns;render();
+  sel=ns;renderSoon();
 }
 function endMq(e){
   if(!mq)return;var m=mq;mq=null;marq.style.display="none";
@@ -1314,7 +1341,7 @@ wrap.addEventListener("mousedown",function(e){if(e.button===1)e.preventDefault()
 wrap.addEventListener("auxclick",function(e){e.preventDefault()});
 wrap.addEventListener("pointermove",function(e){
   if(mq){if(!mq.moved&&Math.hypot(e.clientX-mq.x,e.clientY-mq.y)<5)return;mq.moved=true;updateMarq(e);return}
-  if(pan){G.cam.x=pan.cx+e.clientX-pan.x;G.cam.y=pan.cy+e.clientY-pan.y;applyCam();if(Math.hypot(e.clientX-pan.x,e.clientY-pan.y)>4)pan.m=1}
+  if(pan){G.cam.x=pan.cx+e.clientX-pan.x;G.cam.y=pan.cy+e.clientY-pan.y;camSoon();if(Math.hypot(e.clientX-pan.x,e.clientY-pan.y)>4)pan.m=1}
   if(!connecting||!tmp)return;var p=stagePt(e),s=cside||nearSide(connecting,p);
   tmp.setAttribute("d",curveS(anchor(connecting,s,cside?cst:null),s,[p.x,p.y],null));
 });
@@ -1394,11 +1421,11 @@ function mkEl(n){
     if(!down)return;var z=G.cam.z,ax=e.clientX-sx,ay=e.clientY-sy;
     if(!moving&&Math.hypot(ax,ay)<5)return;
     moving=true;dragging=true;queue.length=0;for(var lk in links)links[lk].want=null;hideMenu();
-    if(mode==="rs"){n.w=Math.max(MINW,Math.round(r0.w+ax/z));n.h=Math.max(MINH,Math.round(r0.h+ay/z));render();return}
+    if(mode==="rs"){n.w=Math.max(MINW,Math.round(r0.w+ax/z));n.h=Math.max(MINH,Math.round(r0.h+ay/z));renderSoon();return}
     el.classList.add("drag");
     var mx=ax/z,my=ay/z;
     if(G.snap){var g0=group.filter(function(g){return g.n===n})[0];mx=snapV(g0.x+mx)-g0.x;my=snapV(g0.y+my)-g0.y}
-    group.forEach(function(g){g.n.x=g.x+mx;g.n.y=g.y+my});render();
+    group.forEach(function(g){g.n.x=g.x+mx;g.n.y=g.y+my});renderSoon();
   });
   function up(){
     if(!down)return;down=false;
