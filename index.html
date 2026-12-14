@@ -3,14 +3,14 @@
 <!--
   TreeWires — редактор деревьев и схем со связями.
   Copyright 2026 buggerfounder (https://github.com/buggerfounder/TreeWires)
-  Licensed under the Apache License, Version 2.0 (см. файл LICENSE).
-  SPDX-License-Identifier: Apache-2.0
+  Распространяется по лицензии TreeWires Community License 1.0 (см. файл LICENSE).
+  SPDX-License-Identifier: LicenseRef-TreeWires-Community-1.0
   Создано с помощью Claude (Anthropic).
 -->
 <head>
 <meta charset="utf-8">
 <meta name="author" content="buggerfounder">
-<meta name="copyright" content="© 2026 buggerfounder, Apache-2.0">
+<meta name="copyright" content="© 2026 buggerfounder, TreeWires Community License 1.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Дерево веток</title>
 <style>
@@ -1175,19 +1175,7 @@ peq(".pd").onclick=function(){if(peCur)delPin(peCur)};
 peq(".pok").onclick=closePinEditor;
 peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEditor()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
-var VERSION="0.9.1",YEAR="2026";
-var CHANGELOG=[
- {v:"0.9.1",d:"14.12.2026",i:["Крестик в углу окон: закрыть можно, не пролистывая до низа"]},
- {v:"0.9.0",d:"14.12.2026",i:["Телефон: быстрее перетаскивание и масштабирование, убраны размытие и часть постоянных анимаций","Телефон: анимация фона стала легче и замирает, пока палец что-то двигает","Телефон: шапка в одну строку с прокруткой, подсказка про жесты только всплывает при запуске"]},
- {v:"0.8.0",d:"13.12.2026",i:["Готовую линию на ПК можно взять за любой отрезок и перетащить в сторону; Ctrl+ЛКМ по-прежнему удаляет, «Сбросить изгибы» возвращает автомаршрут","Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Защита: ссылки в схемах открываются только если это http(s) или mailto, а файлы с активным содержимым (html, svg) только скачиваются","Защита сервера: лимиты на создание кодов и перебор чужих кодов, заголовки безопасности","Конец готовой линии можно плавно вести по краю узла вслед за курсором и оставить в любой точке, в том числе на том же узле"]},
- {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений, разработчики (с Discord) и раздел «Поддержка» в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
- {v:"0.6.0",d:"",i:["Метки на поле: видимые, с названием и цветом, перетаскиваются","Кнопка «Метки» в углу: список, переход к метке и удаление","ПКМ на пустом месте: «Новый узел» и «Новая метка»"]},
- {v:"0.5.0",d:"",i:["Описание узла видно на карточке, редактирование в боковой панели","Вложения: файлы и ссылки","Типы узлов с цветами, подписи на линиях"]},
- {v:"0.4.0",d:"",i:["Новые линии с обходом блоков и прямыми углами","Режим ПК и телефон с автоопределением","Коды «Поделиться», экспорт и импорт"]},
- {v:"0.3.0",d:"",i:["Бесконечное поле, масштаб колесом без ограничений","Изменение размера узлов, Ctrl+ЛКМ — удалить","Точки соединения, перенос концов линий, стрелки","Выделение рамкой по ПКМ, перемещение узла вместе с потомками"]},
- {v:"0.2.0",d:"",i:["Меню по ПКМ: добавить, соединить, развернуть стрелку","Отметка «сделано», выравнивание текста"]},
- {v:"0.1.0",d:"",i:["Первая версия: дерево узлов с анимациями"]}
-];
+var YEAR="2026",VERSION="",CHANGELOG=[];
 // Разработчики в окне «О проекте». dc — ник в Discord (ссылку на профиль по нику сделать нельзя), пусто — покажется «-».
 var DEVS=[
  {n:"buggerfounder",r:"автор проекта",g:"https://github.com/buggerfounder",dc:"cobaka1967"},
@@ -1200,17 +1188,35 @@ var SUPPORT=[
 ];
 var abEl=document.createElement("div");abEl.className="modal";
 (function(){
-  var h='<div class="mb ab"><h3>TreeWires <small>v'+VERSION+'</small></h3>'
+  var h='<div class="mb ab"><h3>TreeWires <small></small></h3>'
    +'<h4>Разработчики</h4><div class="devs">'+DEVS.map(function(d){return'<div class="dv"><b>'+(/^https?:/i.test(d.g)?'<a href="'+d.g+'" target="_blank" rel="noopener noreferrer">'+d.n+'</a>':d.n)+'</b> <span class="rl">'+d.r+'</span><br>Discord: '+(d.dc?'<code class="dc" title="Нажмите, чтобы скопировать">'+d.dc+'</code>':'-')+'</div>'}).join("")+'</div>'
-   +'<p class="by"><a href="https://github.com/buggerfounder/TreeWires" target="_blank" rel="noopener noreferrer">github.com/buggerfounder/TreeWires</a><br>© '+YEAR+' buggerfounder · лицензия <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License 2.0</a><br>Создано с помощью Claude (Anthropic).</p>'
+   +'<p class="by"><a href="https://github.com/buggerfounder/TreeWires" target="_blank" rel="noopener noreferrer">github.com/buggerfounder/TreeWires</a><br>© '+YEAR+' buggerfounder · лицензия <a href="https://github.com/buggerfounder/TreeWires/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">TreeWires Community License 1.0</a><br>Создано с помощью Claude (Anthropic).</p>'
    +'<h4>Поддержка</h4><div class="sup">'+SUPPORT.map(function(x){return/^https?:/i.test(x.u)?'<a href="'+x.u+'" target="_blank" rel="noopener noreferrer">'+x.t+'</a>':'<span class="soon">'+x.t+': -</span>'}).join("")+'</div>'
-   +'<h4>Список изменений</h4><div class="cl">';
-  CHANGELOG.forEach(function(r){h+='<div><span class="ver">'+r.v+'</span>'+(r.d?' <span class="dt2">'+r.d+'</span>':'')+'<ul>'+r.i.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ul></div>'});
+   +'<h4>Список изменений</h4><div class="cl"><p class="by">Загружаю…</p>';
   abEl.innerHTML=h+'</div><div class="mr"><button class="btn abx">Закрыть</button></div></div>';
 })();
 document.body.appendChild(abEl);
 function closeAbout(){abEl.classList.remove("on")}
-document.getElementById("ab").textContent="ⓘ v"+VERSION;
+/* версия и список изменений читаются из CHANGELOG.md (единственный источник) */
+function parseChangelog(md){
+  var out=[],cur=null;
+  md.split(/\r?\n/).forEach(function(l){
+    var h=l.match(/^##\s+\[?v?(\d+(?:\.\d+)*)\]?\s*(?:[—–-]\s*(.*))?$/);
+    if(h){cur={v:h[1],d:(h[2]||"").trim(),i:[]};out.push(cur);return}
+    var b=l.match(/^\s*[-*]\s+(.*)$/);
+    if(b&&cur)cur.i.push(b[1].trim());
+  });
+  return out.filter(function(r){return r.i.length});
+}
+function fillLog(){
+  var box=abEl.querySelector(".cl"),h="";
+  if(!CHANGELOG.length){box.innerHTML='<p class="by">Не удалось загрузить список изменений. Он лежит в файле <a href="https://github.com/buggerfounder/TreeWires/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">CHANGELOG.md</a>.</p>';return}
+  CHANGELOG.forEach(function(r){h+='<div><span class="ver">'+esc(r.v)+'</span>'+(r.d?' <span class="dt2">'+esc(r.d)+'</span>':'')+'<ul>'+r.i.map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+'</ul></div>'});
+  box.innerHTML=h;VERSION=CHANGELOG[0].v;
+  abEl.querySelector("h3 small").textContent="v"+VERSION;
+  document.getElementById("ab").textContent="ⓘ v"+VERSION;
+}
+fetch("CHANGELOG.md",{cache:"no-cache"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){CHANGELOG=parseChangelog(t);fillLog()}).catch(fillLog);
 document.getElementById("ab").onclick=function(){abEl.classList.add("on")};
 abEl.querySelector(".abx").onclick=closeAbout;
 abEl.querySelectorAll(".dc").forEach(function(el){el.onclick=function(){
