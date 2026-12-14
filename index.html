@@ -263,6 +263,11 @@ h1{cursor:text}
 [data-dev=mobile] .nd.act .pt::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 [data-dev=mobile] .nd.act .rs{width:26px;height:26px}
 [data-dev=mobile] .mbar .btn{padding:12px 4px;font-size:13px;white-space:nowrap}
+/* телефон: высота по видимой области, без «залипающего» hover и зума при вводе */
+[data-dev=mobile] body{height:100dvh}
+[data-dev=mobile] button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[data-dev=mobile] .btn:hover,[data-dev=mobile] .mi:hover,[data-dev=mobile] .a:hover{transform:none}
+[data-dev=mobile] input[type=text],[data-dev=mobile] input[type=password],[data-dev=mobile] textarea{font-size:16px}
 </style>
 </head>
 <body>
@@ -311,7 +316,7 @@ var wrap=document.getElementById("wrap"),stage=document.getElementById("stage"),
     els={},links={},connecting=null,cside=null,cst=null,cdrag=null,tmp=null,pan=null,NS="http://www.w3.org/2000/svg";
 function color(d){return"hsl("+((d*58+215)%360)+",85%,62%)"}
 function nodeColor(n,D){var c=n.ty&&G.cats&&G.cats.filter(function(x){return x.id===n.ty})[0];return c?c.color:color(D[n.id])}
-function byId(id){return G.nodes.filter(function(n){return n.id===id})[0]}
+function byId(id){return G.nodes.find(function(n){return n.id===id})}
 function kidsOf(id){return G.edges.filter(function(e){return e[0]===id}).map(function(e){return e[1]})}
 function hasParent(id){return G.edges.some(function(e){return e[1]===id})}
 function descendants(id){
@@ -333,10 +338,13 @@ function unsay(){toast.classList.remove("on")}
 function applyCam(){
   var c=G.cam;
   stage.style.transform="translate("+c.x+"px,"+c.y+"px) scale("+c.z+")";
-  stage.style.setProperty("--ik",Math.min(10,1/c.z));
   var g=26*c.z;
-  wrap.style.backgroundImage=g<7?"none":"";
-  wrap.style.backgroundSize=g+"px "+g+"px";
+  if(applyCam.z!==c.z){
+    applyCam.z=c.z;
+    stage.style.setProperty("--ik",Math.min(10,1/c.z));
+    wrap.style.backgroundImage=g<7?"none":"";
+    wrap.style.backgroundSize=g+"px "+g+"px";
+  }
   wrap.style.backgroundPosition=c.x+"px "+c.y+"px";
   zl.textContent=(c.z>=.1?Math.round(c.z*100):Math.round(c.z*1000)/10)+"%";
 }
