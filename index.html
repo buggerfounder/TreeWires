@@ -250,6 +250,11 @@ h1{cursor:text}
 [data-dev=mobile] h1{max-width:45vw;overflow:hidden;text-overflow:ellipsis}
 [data-dev=mobile] header .btn{min-height:40px}
 [data-dev=mobile] .toast{width:max-content;max-width:88vw;border-radius:16px;text-align:center;box-sizing:border-box;bottom:calc(132px + env(safe-area-inset-bottom,0px))}
+/* крестик в углу окон: остаётся на месте при прокрутке */
+.modal .mb{max-height:90vh;overflow:auto;box-sizing:border-box}
+.mx{float:right;position:sticky;top:0;z-index:2;width:36px;height:36px;margin:-10px -10px 0 8px;padding:0;border-radius:50%;border:1px solid var(--bd);background:var(--menu);color:var(--fg);font:20px/1 system-ui,sans-serif;cursor:pointer}
+.mx:hover{background:#ff5d73;color:#fff}
+.pn .ph{position:sticky;top:-14px;z-index:2;background:var(--menu);margin:-14px -14px 10px;padding:14px}
 </style>
 </head>
 <body>
@@ -1170,8 +1175,9 @@ peq(".pd").onclick=function(){if(peCur)delPin(peCur)};
 peq(".pok").onclick=closePinEditor;
 peEl.addEventListener("pointerdown",function(e){if(e.target===peEl)closePinEditor()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(peCur)closePinEditor();else if(plOpen)closePinList()}});
-var VERSION="0.9.0",YEAR="2026";
+var VERSION="0.9.1",YEAR="2026";
 var CHANGELOG=[
+ {v:"0.9.1",d:"14.12.2026",i:["Крестик в углу окон: закрыть можно, не пролистывая до низа"]},
  {v:"0.9.0",d:"14.12.2026",i:["Телефон: быстрее перетаскивание и масштабирование, убраны размытие и часть постоянных анимаций","Телефон: анимация фона стала легче и замирает, пока палец что-то двигает","Телефон: шапка в одну строку с прокруткой, подсказка про жесты только всплывает при запуске"]},
  {v:"0.8.0",d:"13.12.2026",i:["Готовую линию на ПК можно взять за любой отрезок и перетащить в сторону; Ctrl+ЛКМ по-прежнему удаляет, «Сбросить изгибы» возвращает автомаршрут","Начало и конец линии можно поставить в любую точку границы узла, а не только в середину стороны","Подведите курсор к краю узла: появится точка, потяните от неё, чтобы начать связку","Защита: ссылки в схемах открываются только если это http(s) или mailto, а файлы с активным содержимым (html, svg) только скачиваются","Защита сервера: лимиты на создание кодов и перебор чужих кодов, заголовки безопасности","Конец готовой линии можно плавно вести по краю узла вслед за курсором и оставить в любой точке, в том числе на том же узле"]},
  {v:"0.7.0",d:"13.12.2026",i:["Лицензия Apache-2.0: © 2026 buggerfounder, указание авторства в приложении и в файлах проекта","Список изменений, разработчики (с Discord) и раздел «Поддержка» в окне «О проекте»","Убрана подпись про файлы в окне подробного просмотра узла","Холсты с аккаунтами («Мои холсты»), файлы-вложения на сервере, админ-панель","Настройки: заголовок, типы веток, фон и анимация фона, привязка к точкам, линии, устройство, управление"]},
@@ -2023,6 +2029,14 @@ cloudTouch();
 
 applyBg();applyCam();render();applyDev();
 if(DEV==="mobile")say("Один палец — двигать · два — масштаб · коснитесь ветки — кнопки · удерживайте — меню",5000);
+</script>
+<script>
+/* крестик делает то же, что нажатие на затемнённый фон вокруг окна */
+document.querySelectorAll(".modal").forEach(function(m){
+  var x=document.createElement("button");x.type="button";x.className="mx";x.textContent="×";x.title="Закрыть";x.setAttribute("aria-label","Закрыть");
+  x.onclick=function(){m.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}))};
+  m.querySelector(".mb").prepend(x);
+});
 </script>
 </body>
 </html>
