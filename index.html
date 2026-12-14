@@ -256,6 +256,13 @@ h1{cursor:text}
 .mx{float:right;position:sticky;top:0;z-index:2;width:36px;height:36px;margin:-10px -10px 0 8px;padding:0;border-radius:50%;border:1px solid var(--bd);background:var(--menu);color:var(--fg);font:20px/1 system-ui,sans-serif;cursor:pointer}
 .mx:hover{background:#ff5d73;color:#fff}
 .pn .ph{position:sticky;top:-14px;z-index:2;background:var(--menu);margin:-14px -14px 10px;padding:14px}
+/* телефон: крупнее зоны касания */
+[data-dev=mobile] .hit{stroke-width:28}
+[data-dev=mobile] .eh{r:11px;opacity:.85}
+[data-dev=mobile] .bp{r:10px;opacity:.9}
+[data-dev=mobile] .nd.act .pt::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+[data-dev=mobile] .nd.act .rs{width:26px;height:26px}
+[data-dev=mobile] .mbar .btn{padding:12px 4px;font-size:13px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -263,7 +270,7 @@ h1{cursor:text}
 <header>
 <h1>Дерево веток</h1>
 <div class="hint">СКМ (колёсико зажать) или ЛКМ по пустому — двигать поле · колесо — масштаб · ПКМ рамкой — выделить группу · ветка двигается с детьми (Shift — одна) · угол ветки — размер · Ctrl+ЛКМ — удалить · точки по краям ветки — соединять, кружки на концах линии — переносить · ПКМ — меню · Shift+ПКМ или клавиша C над веткой — текст по центру</div>
-<div class="hint hm">Один палец — двигать поле · два — масштаб · коснитесь ветки — кнопки и точки · удерживайте — меню</div>
+<div class="hint hm">Один палец — двигать поле · два — масштаб · коснитесь ветки — кнопки и точки · линии и их концы тянутся пальцем · удерживайте — меню</div>
 <span id="prog"></span>
 <div class="zc"><button class="btn" id="zout" title="Отдалить">−</button><button class="btn" id="zl" title="Масштаб 100%">100%</button><button class="btn" id="zin" title="Приблизить">+</button><button class="btn" id="fit" title="Показать всё">Вписать</button></div>
 <button class="btn" id="cfg" title="Фон, линии, устройство">⚙ Настройки</button>
@@ -274,7 +281,7 @@ h1{cursor:text}
 <button class="btn" id="reset">Сбросить</button>
 </header>
 <div class="wrap" id="wrap"><div class="stage" id="stage"><svg id="svg"></svg></div><div class="marq" id="marq"></div><button class="btn pbtn" id="pb" title="Метки">📍 Метки <b id="pcnt">0</b></button><div class="pl" id="pl"></div><button class="btn about" id="ab" title="О проекте: автор, лицензия, список изменений">ⓘ</button></div>
-<div class="mbar"><button class="btn" id="mAdd">＋ Ветка</button><button class="btn" id="sm">▢ Выделение</button><button class="btn" id="mFit">⌖ Вписать</button></div>
+<div class="mbar"><button class="btn" id="mAdd">＋ Ветка</button><button class="btn" id="sm">▢ Выделение</button><button class="btn" id="mSolo">⛓ С детьми</button><button class="btn" id="mFit">⌖ Вписать</button></div>
 <div class="menu" id="menu"></div>
 <div class="toast" id="toast"></div>
 <script>
@@ -776,7 +783,7 @@ function hideMenu(){menuEl.style.display="none"}
 document.addEventListener("pointerdown",function(e){if(!menuEl.contains(e.target))hideMenu()});
 function ctrl(on){document.body.classList.toggle("ctrl",on)}
 var hov=null,sel={},mq=null,handledRC=false,marq=document.getElementById("marq");
-var DEV="pc",lastPT=null,tp={},pinching=false,pinch=null,lpT=null,lpFired=0,lastTouch=0,selMode=false,activeUp=null;
+var DEV="pc",lastPT=null,tp={},pinching=false,pinch=null,lpT=null,lpFired=0,lastTouch=0,selMode=false,soloMode=false,activeUp=null;
 function autoDev(){var t=lastPT?lastPT==="touch":(matchMedia("(pointer:coarse)").matches||(navigator.maxTouchPoints>0&&!matchMedia("(pointer:fine)").matches));return t||innerWidth<640?"mobile":"pc"}
 function applyDev(){
   var was=DEV,manual=G.dev&&G.dev!=="auto";DEV=manual?G.dev:autoDev();
@@ -1298,6 +1305,7 @@ function groupItems(){
 }
 function canvasMenu(e){
   var p=stagePt(e),it=[{i:"＋",l:"Новый узел",f:function(){addNode(p.x-W/2,p.y-H/2,null)}},{i:"📍",l:"Новая метка",f:function(){addPin(p.x,p.y)}}];
+  if(DEV==="mobile"&&G.nodes.length)it.push({i:"▣",l:"Выделить все ветки",f:function(){sel={};G.nodes.forEach(function(n){if(els[n.id])sel[n.id]=1});render()}});
   if(selIds().length){it.push("-");groupItems().forEach(function(x){it.push(x)})}
   showMenu(e,it);
 }
@@ -1494,11 +1502,14 @@ function render(focusId){
       L.h.addEventListener("pointerdown",function(ev){
         if(ev.button!==0)return;
         if(delMod(ev)){ev.preventDefault();ev.stopPropagation();delEdge(e[0],e[1]);return}
-        if(ev.pointerType!=="mouse"||DEV!=="pc"||G.ls==="old"||!L.pts||L.pts.length<2)return;
+        if(G.ls==="old"||!L.pts||L.pts.length<2)return;
         ev.preventDefault();ev.stopPropagation();hideMenu();
         var o=L.pts.map(function(q){return q.slice()}),st=stagePt(ev),j=nearSeg(o,st),ax=Math.abs(o[j][1]-o[j+1][1])<1?1:0,k=ax?"y":"x",base=o[j][ax],moved=false;
         L.h.setPointerCapture(ev.pointerId);
+        var t0=Date.now(),cx=ev.clientX,cy=ev.clientY,tch=ev.pointerType!=="mouse";
         L.h.onpointermove=function(m){
+          /* палец дрожит: ждём 10px; после долгого нажатия или второго пальца линию не двигаем */
+          if(tch&&(lpFired>=t0||(!moved&&Math.hypot(m.clientX-cx,m.clientY-cy)<10)))return;
           var q=stagePt(m);if(!moved&&Math.abs(q[k]-st[k])<4)return;
           if(!moved){moved=true;L.busy=true;L.want=null;L.bp.textContent=""}
           var n=dragSeg(o,j,Math.round(base+q[k]-st[k]),e[2]||"r",e[3]||"l");
@@ -1758,11 +1769,16 @@ function doReset(){
   },true);
 })();
 
+document.getElementById("mSolo").onclick=function(){
+  soloMode=!soloMode;this.classList.toggle("on",soloMode);this.textContent=soloMode?"◻ Одна":"⛓ С детьми";
+  say(soloMode?"Ветка двигается одна":"Ветка двигается вместе с дочерними",2200);
+};
+
 /* ---------- настройка управления ---------- */
 var MN={ctrl:"Ctrl",alt:"Alt",shift:"Shift"},KN={Equal:"=",Minus:"−",Comma:",",Period:".",Slash:"/",Space:"Пробел",Backspace:"⌫",Delete:"Del",Escape:"Esc",ArrowUp:"↑",ArrowDown:"↓",ArrowLeft:"←",ArrowRight:"→"};
 function pretty(c){return c?c.split("+").map(function(p){return KN[p]||p.replace(/^Key|^Digit/,"").replace(/^Numpad/,"Num ")}).join(" + "):"—"}
 function modOn(v,e){return v==="shift"?e.shiftKey:v==="alt"?e.altKey:v==="ctrl"?e.ctrlKey||e.metaKey:false}
-function withKids(e){return CTL.single==="none"?e.shiftKey:!modOn(CTL.single,e)}
+function withKids(e){if(DEV==="mobile"&&e.pointerType!=="mouse")return!soloMode;return CTL.single==="none"?e.shiftKey:!modOn(CTL.single,e)}
 function delMod(e){return CTL.mod==="alt"?e.altKey:e.ctrlKey||e.metaKey}
 function curPt(){var r=wrap.getBoundingClientRect(),m=curPt.m;if(!m||m.x<r.left||m.x>r.right||m.y<r.top||m.y>r.bottom)m={x:r.left+r.width/2,y:r.top+r.height/2};return stagePt({clientX:m.x,clientY:m.y})}
 document.addEventListener("pointermove",function(e){if(e.pointerType==="mouse")curPt.m={x:e.clientX,y:e.clientY}},true);
