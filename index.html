@@ -273,7 +273,10 @@ h1{cursor:text}
 [data-dev=mobile] .tg.opt{display:flex}
 [data-opt] *,[data-opt] *::before,[data-opt] *::after{animation:none!important;transition:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 [data-opt] #fx{display:none}
-[data-opt] body,[data-opt] .wrap{background-image:none!important}
+[data-opt] body{background:var(--bg1)!important}
+[data-opt] .wrap{background-image:none!important}
+.seg.thm{display:none}
+[data-opt] .seg.thm{display:flex}
 [data-opt] .in{border-left:3px solid var(--c)}
 [data-opt] .nd.act .in,[data-opt] .nd.sel .in,[data-opt] .nd.src .in{outline:3px solid var(--c)}
 </style>
@@ -801,14 +804,14 @@ document.addEventListener("pointerdown",function(e){if(!menuEl.contains(e.target
 function ctrl(on){document.body.classList.toggle("ctrl",on)}
 var hov=null,sel={},mq=null,handledRC=false,marq=document.getElementById("marq");
 var DEV="pc",lastPT=null,tp={},pinching=false,pinch=null,lpT=null,lpFired=0,lastTouch=0,selMode=false,soloMode=false,activeUp=null;
-var OPT=false,optOn=false;try{optOn=localStorage.getItem("tw-opt")==="1"}catch(e){}
+var OPT=false,optOn=false,theme="";try{theme=localStorage.getItem("tw-theme")||""}catch(e){}try{optOn=localStorage.getItem("tw-opt")==="1"}catch(e){}
 function autoDev(){var t=lastPT?lastPT==="touch":(matchMedia("(pointer:coarse)").matches||(navigator.maxTouchPoints>0&&!matchMedia("(pointer:fine)").matches));return t||innerWidth<640?"mobile":"pc"}
 function applyDev(){
   var was=DEV,manual=G.dev&&G.dev!=="auto";DEV=manual?G.dev:autoDev();
   if(was!==DEV)startFx();
   document.documentElement.dataset.dev=DEV;
   var o=DEV==="mobile"&&optOn;
-  if(o!==OPT){OPT=o;document.documentElement.toggleAttribute("data-opt",o);svg.style.display="";startFx();render()}
+  if(o!==OPT){OPT=o;document.documentElement.toggleAttribute("data-opt",o);svg.style.display="";applyBg();startFx();render()}
   var cur=manual?G.dev:"auto";
   document.querySelectorAll("[data-d]").forEach(function(b){b.classList.toggle("on",b.dataset.d===cur)});
   document.getElementById("dvNow").textContent=manual?"":"Сейчас определён "+(DEV==="mobile"?"телефон":"ПК");
@@ -920,17 +923,17 @@ var BGS=[
   {id:"#10231b",name:"Тёмный лес"}
 ];
 var stEl=document.createElement("div");stEl.className="modal";
-stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Заголовок</h4><input type="text" class="tx1" id="sTitle" maxlength="60" placeholder="Дерево веток" spellcheck="false"><label class="tg">Пояснение управления (<span id="sHintK"></span>)<input type="checkbox" id="sHint"></label><h4>Типы веток</h4><div id="sTypes"></div><div class="tr"><input type="text" id="sNewT" maxlength="40" placeholder="Новый тип, например «магия»" spellcheck="false"><button class="btn" id="sAddT">Добавить</button></div><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><label class="tg opt">Оптимизация<input type="checkbox" id="sOpt"></label><h4>Управление</h4><label class="tg">Колесо мыши<select class="btn" data-c="wheel"><option value="zoom">Масштаб</option><option value="pan">Прокрутка поля</option></select></label><label class="tg">ЛКМ по пустому полю<select class="btn" data-c="lmb"><option value="pan">Двигать поле</option><option value="select">Выделять рамкой</option></select></label><label class="tg">Удаление щелчком<select class="btn" data-c="mod"><option value="ctrl">Ctrl + ЛКМ</option><option value="alt">Alt + ЛКМ</option></select></label><label class="tg">Двигать ветку без детей<select class="btn" data-c="single"><option value="shift">Shift + перетаскивание</option><option value="alt">Alt + перетаскивание</option><option value="none">Просто перетаскивание (с детьми — Shift)</option></select></label><label class="tg">Текст по центру мышью<select class="btn" data-c="center"><option value="shift">Shift + ПКМ по ветке</option><option value="alt">Alt + ПКМ по ветке</option><option value="off">Выключено</option></select></label><h4>Клавиши и сочетания</h4><p>Нажмите на кнопку, затем нужную клавишу или сочетание (например Ctrl + Shift + K). Esc — отмена. Клавиши учитываются по положению на клавиатуре, раскладка не важна. Esc в играх управления остаётся закреплён.</p><div id="sKeys"></div><button class="btn" id="sCtlDef">Управление по умолчанию</button><div class="mr"><button class="btn sok">Готово</button></div></div>';
+stEl.innerHTML='<div class="mb st"><h3>Настройки</h3><h4>Заголовок</h4><input type="text" class="tx1" id="sTitle" maxlength="60" placeholder="Дерево веток" spellcheck="false"><label class="tg">Пояснение управления (<span id="sHintK"></span>)<input type="checkbox" id="sHint"></label><h4>Типы веток</h4><div id="sTypes"></div><div class="tr"><input type="text" id="sNewT" maxlength="40" placeholder="Новый тип, например «магия»" spellcheck="false"><button class="btn" id="sAddT">Добавить</button></div><h4>Фон</h4><div class="sw"></div><label class="tg">Точки на поле<input type="checkbox" id="sDots"></label><h4>Анимация фона</h4><div class="seg"><button class="btn" data-a="">Нет</button><button class="btn" data-a="stars">Звёзды</button><button class="btn" data-a="net">Паутинка</button><button class="btn" data-a="waves">Волны</button><button class="btn" data-a="bubbles">Пузырьки</button></div><h4>Ветки</h4><label class="tg">Двигать по точкам (не плавно)<input type="checkbox" id="sSnap"></label><h4>Линии</h4><label class="tg">Новые линии (обходят ветки)<input type="checkbox" id="sLines"></label><h4>Устройство</h4><div class="seg"><button class="btn" data-d="auto">Авто</button><button class="btn" data-d="pc">ПК</button><button class="btn" data-d="mobile">Телефон</button></div><p id="dvNow"></p><label class="tg opt">Оптимизация<input type="checkbox" id="sOpt"></label><div class="seg thm"><button class="btn" data-th="">Тема: авто</button><button class="btn" data-th="light">Светлая</button><button class="btn" data-th="dark">Тёмная</button></div><h4>Управление</h4><label class="tg">Колесо мыши<select class="btn" data-c="wheel"><option value="zoom">Масштаб</option><option value="pan">Прокрутка поля</option></select></label><label class="tg">ЛКМ по пустому полю<select class="btn" data-c="lmb"><option value="pan">Двигать поле</option><option value="select">Выделять рамкой</option></select></label><label class="tg">Удаление щелчком<select class="btn" data-c="mod"><option value="ctrl">Ctrl + ЛКМ</option><option value="alt">Alt + ЛКМ</option></select></label><label class="tg">Двигать ветку без детей<select class="btn" data-c="single"><option value="shift">Shift + перетаскивание</option><option value="alt">Alt + перетаскивание</option><option value="none">Просто перетаскивание (с детьми — Shift)</option></select></label><label class="tg">Текст по центру мышью<select class="btn" data-c="center"><option value="shift">Shift + ПКМ по ветке</option><option value="alt">Alt + ПКМ по ветке</option><option value="off">Выключено</option></select></label><h4>Клавиши и сочетания</h4><p>Нажмите на кнопку, затем нужную клавишу или сочетание (например Ctrl + Shift + K). Esc — отмена. Клавиши учитываются по положению на клавиатуре, раскладка не важна. Esc в играх управления остаётся закреплён.</p><div id="sKeys"></div><button class="btn" id="sCtlDef">Управление по умолчанию</button><div class="mr"><button class="btn sok">Готово</button></div></div>';
 document.body.appendChild(stEl);
 var THEME0=document.documentElement.getAttribute("data-theme");
 function applyBg(){
-  var b=G.bg||{},root=document.documentElement,c=/^#[0-9a-f]{6}$/i.test(b.c||"")?b.c:"";
+  var b=G.bg||{},root=document.documentElement,th=OPT?theme:"",c=!th&&/^#[0-9a-f]{6}$/i.test(b.c||"")?b.c:"";
   if(c){
     root.style.setProperty("--bg1",c);root.style.setProperty("--bg2",c);
     root.setAttribute("data-theme",ink(c)==="#fff"?"dark":"light");
   }else{
     root.style.removeProperty("--bg1");root.style.removeProperty("--bg2");
-    if(THEME0)root.setAttribute("data-theme",THEME0);else root.removeAttribute("data-theme");
+    if(th||THEME0)root.setAttribute("data-theme",th||THEME0);else root.removeAttribute("data-theme");
   }
   document.body.classList.toggle("nodots",!!b.nodots);
   startFx();
@@ -966,6 +969,9 @@ stq("#sDots").onchange=function(){setBg("nodots",!this.checked)};
 function markAnim(){var a=(G.bg&&G.bg.anim)||"";stEl.querySelectorAll("[data-a]").forEach(function(b){b.classList.toggle("on",b.dataset.a===a)})}
 stEl.querySelectorAll("[data-a]").forEach(function(b){b.onclick=function(){setBg("anim",b.dataset.a);markAnim()}});
 stq("#sTitle").oninput=function(){G.title=this.value.trim();save();applyTitle()};
+function markTheme(){stEl.querySelectorAll("[data-th]").forEach(function(b){b.classList.toggle("on",b.dataset.th===theme)})}
+stEl.querySelectorAll("[data-th]").forEach(function(b){b.onclick=function(){theme=b.dataset.th;try{localStorage.setItem("tw-theme",theme)}catch(e){}applyBg();markTheme()}});
+markTheme();
 stq("#sOpt").onchange=function(){optOn=this.checked;try{localStorage.setItem("tw-opt",optOn?"1":"")}catch(e){}applyDev()};
 stq("#sHint").onchange=function(){setHint(this.checked)};
 function addFromInput(){var i=stq("#sNewT");if(addType(i.value)){i.value="";renderTypes();render()}i.focus()}
