@@ -1,5 +1,6 @@
 // /api/account: регистрация, вход и холсты пользователя (Upstash Redis)
 const crypto = require("crypto");
+const { sameOrigin, safeEq } = require("./_guard");
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const SESSION = 60 * 60 * 24 * 30, MAX = 400000, LIMIT = 30;
@@ -18,6 +19,7 @@ module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const out = (status, body) => res.status(status).json(body);
   if (req.method !== "POST") return out(405, { error: "Метод не поддерживается" });
+  if (!sameOrigin(req)) return out(403, { error: "Запрос с другого сайта отклонён" });
   if (!URL_ || !TOKEN) return out(500, { error: "База данных не подключена" });
   try {
     const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
@@ -33,10 +35,13 @@ module.exports = async (req, res) => {
         const ok = await redis("SET", "user:" + login, JSON.stringify({ salt, h: hash(pass, salt) }), "NX");
         if (!ok) return out(409, { error: "Этот логин занят" });
       } else {
-        const fail = "fail:" + ip + ":" + login;
-        if (Number(await redis("GET", fail)) >= 10) return out(429, { error: "Слишком много попыток. Подождите 15 минут" });
+        const fail = "fail:" + ip + ":" + login, failIp = "failip:" + ip;
+        // не больше 10 неверных попыток на один логин и 30 на любые логины с одного адреса за 15 минут
+        if (Number(await redis("GET", fail)) >= 10 || Number(await redis("GET", failIp)) >= 30) return out(429, { error: "Слишком много попыток. Подождите 15 минут" });
         const raw = await redis("GET", "user:" + login), u = raw && JSON.parse(raw);
-        if (!u || hash(pass, u.salt) !== u.h) { await hit(fail, 900); return out(401, { error: "Неверный логин или пароль" }); }
+        // пароль считается и для несуществующего логина, чтобы по времени ответа нельзя было узнать, есть ли такой аккаунт
+        const good = u ? safeEq(hash(pass, u.salt), u.h) : (hash(pass, "0".repeat(32)), false);
+        if (!good) { await hit(fail, 900); await hit(failIp, 900); return out(401, { error: "Неверный логин или пароль" }); }
       }
       const rec = JSON.parse(await redis("GET", "user:" + login));
       if (rec.del) return out(403, { error: "Аккаунт удалён администратором" });
@@ -59,6 +64,7 @@ module.exports = async (req, res) => {
       return out(200, { items: items.sort((x, y) => y.at - x.at) });
     }
     let id = String(b.id || "");
+    if (id && !/^[a-f0-9]{16}$/.test(id)) return out(400, { error: "Неверный id" });
     let old = id && (await redis("HGET", meta, id));
     if (old && JSON.parse(old).del) old = null;
     if (b.action === "save") {
