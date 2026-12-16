@@ -6,6 +6,7 @@ const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TO
 const PASS = process.env.ADMIN_PASSWORD;
 const NOTES = "admin:notes";
 const { findKey, INDEX } = require("./_codes");
+const { sameOrigin } = require("./_guard");
 
 async function redis(cmd) {
   const r = await fetch(URL_, {
@@ -60,6 +61,7 @@ async function accounts(body, res) {
     return out(200, { items });
   }
   const login = String(body.login || ""), key = "user:" + login, meta = "cmeta:" + login;
+  if (!/^[a-z0-9_]{3,24}$/.test(login)) return out(400, { error: "Неверный логин" });
   const raw = await redis(["GET", key]);
   if (!raw) return out(404, { error: "Аккаунта уже нет. Обновите список" });
   const u = JSON.parse(raw);
@@ -86,7 +88,9 @@ async function accounts(body, res) {
     return out(200, {});
   }
 
-  const id = String(body.id || ""), old = await redis(["HGET", meta, id]);
+  const id = String(body.id || "");
+  if (!/^[a-f0-9]{16}$/.test(id)) return out(400, { error: "Неверный id" });
+  const old = await redis(["HGET", meta, id]);
   if (!old) return out(404, { error: "Холста уже нет" });
   const m = JSON.parse(old), dataKey = "cdata:" + login + ":" + id;
   if (body.action === "u:preview") return out(200, { data: await redis(["GET", dataKey]) });
@@ -130,6 +134,7 @@ async function list() {
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "Метод не поддерживается" });
+  if (!sameOrigin(req)) return res.status(403).json({ error: "Запрос с другого сайта отклонён" });
   if (!URL_ || !TOKEN) return res.status(500).json({ error: "База данных не подключена" });
   if (!PASS) return res.status(500).json({ error: "Не задана переменная ADMIN_PASSWORD" });
   try {
@@ -138,11 +143,12 @@ module.exports = async (req, res) => {
     // защита от перебора: 10 неверных паролей с одного IP за 15 минут
     const ip = req.headers["x-real-ip"] || String(req.headers["x-forwarded-for"] || "?").split(",")[0];
     const failKey = "admin:fail:" + ip;
-    if (Number(await redis(["GET", failKey])) >= 10)
+    if (Number(await redis(["GET", failKey])) >= 6)
       return res.status(429).json({ error: "Слишком много попыток. Подождите 15 минут" });
     if (!crypto.timingSafeEqual(sha(body.password || ""), sha(PASS))) {
       await redis(["INCR", failKey]);
       await redis(["EXPIRE", failKey, 900]);
+      await new Promise((r) => setTimeout(r, 500)); // замедляет перебор
       return res.status(401).json({ error: "Неверный пароль" });
     }
 
