@@ -1681,8 +1681,76 @@ var SAFEOPEN=/^(image\/(png|jpe?g|gif|webp|avif|bmp)|application\/pdf|text\/plai
 /* html, svg и прочее, что исполняет скрипты, не открывается в браузере, а только скачивается */
 function openBlob(b){var t=(b.type||"").split(";")[0].trim().toLowerCase();return SAFEOPEN.test(t)?b:new Blob([b],{type:"application/octet-stream"})}
 function skipNote(sk){if(sk.length)say("Не поместились и не переданы: "+sk.slice(0,3).join(", ")+(sk.length>3?" и ещё "+(sk.length-3):"")+". Лимит размера кода",7000)}
+/* Схема из кода, файла, аккаунта или импорта приходит извне, поэтому перед загрузкой её проверяют и очищают:
+   лишние поля отбрасываются, цвета принимаются только вида #rrggbb (иначе в них можно спрятать адрес для загрузки картинки), размеры и числа ограничиваются. */
+var HEXC=/^#[0-9a-f]{6}$/i,SHAPE_OK={rect:1,pill:1,leaf:1,circle:1},B64RE=/^[A-Za-z0-9+\/]+={0,2}$/;
+function cStr(v,m){return typeof v==="string"?v.slice(0,m):""}
+function cNum(v,lo,hi){v=Number(v);return isFinite(v)?Math.min(hi,Math.max(lo,v)):null}
+function cleanSchema(g){
+  var out={nodes:[],edges:[]},ids={};
+  (g.nodes||[]).slice(0,5000).forEach(function(n){
+    if(!n||typeof n!=="object"||!Number.isInteger(n.id)||n.id<1||ids[n.id])return;
+    var x=cNum(n.x,-1e7,1e7),y=cNum(n.y,-1e7,1e7);if(x===null||y===null)return;
+    var o={id:n.id,t:cStr(n.t,200)||"Ветка",x:x,y:y,o:!!n.o};ids[n.id]=1;
+    var d=cStr(n.d,20000);if(d)o.d=d;
+    if(n.done)o.done=true;if(n.ac)o.ac=true;if(n.root)o.root=true;
+    var w=cNum(n.w,0,5000),h=cNum(n.h,0,5000);
+    if(n.w!=null&&w)o.w=Math.max(MINW,w);if(n.h!=null&&h)o.h=Math.max(MINH,h);
+    if(typeof n.sh==="string"&&SHAPE_OK[n.sh])o.sh=n.sh;
+    if(typeof n.ty==="string"&&n.ty)o.ty=n.ty.slice(0,40);
+    if(Array.isArray(n.a)){
+      var as=[];
+      n.a.slice(0,50).forEach(function(a){
+        if(!a||typeof a!=="object")return;
+        if(a.k==="l"){
+          if(typeof a.url!=="string"||!/^(https?:|mailto:)/i.test(a.url.trim()))return;
+          as.push({id:cStr(a.id,40),k:"l",name:cStr(a.name,120)||"ссылка",url:a.url.trim().slice(0,2000)});
+        }else if(a.k==="f"){
+          if(typeof a.id!=="string"||!/^[A-Za-z0-9]{1,40}$/.test(a.id))return;
+          var f={id:a.id,k:"f",name:cStr(a.name,120)||"файл",size:cNum(a.size,0,1e9)||0,type:cStr(a.type,100)};
+          if(typeof a.r==="string"&&/^[A-Za-z0-9]{20}$/.test(a.r))f.r=a.r;
+          if(typeof a.b==="string"&&a.b.length<=600000&&B64RE.test(a.b))f.b=a.b;
+          as.push(f);
+        }
+      });
+      if(as.length)o.a=as;
+    }
+    out.nodes.push(o);
+  });
+  function sideOk(v){return v==="r"||v==="l"||v==="t"||v==="b"}
+  (g.edges||[]).slice(0,20000).forEach(function(e){
+    if(!Array.isArray(e)||!ids[e[0]]||!ids[e[1]]||e[0]===e[1])return;
+    var r=[e[0],e[1],sideOk(e[2])?e[2]:"r",sideOk(e[3])?e[3]:"l"];
+    if(typeof e[4]==="string"&&e[4])r[4]=e[4].slice(0,120);
+    if(Array.isArray(e[5])){
+      var bp=[];
+      e[5].slice(0,50).forEach(function(q){if(Array.isArray(q)){var a=cNum(q[0],-1e7,1e7),b=cNum(q[1],-1e7,1e7);if(a!==null&&b!==null)bp.push([a,b])}});
+      if(bp.length)r[5]=bp;
+    }
+    [6,7].forEach(function(i){var v=e[i]==null?null:cNum(e[i],0,1);if(v!==null)r[i]=v});
+    out.edges.push(r);
+  });
+  var cid={};out.cats=[];
+  (Array.isArray(g.cats)?g.cats:[]).slice(0,100).forEach(function(c){
+    if(!c||typeof c.id!=="string"||!c.id||cid[c.id])return;cid[c.id]=1;
+    out.cats.push({id:c.id.slice(0,40),name:cStr(c.name,40)||"Тип",color:HEXC.test(c.color||"")?c.color:"#999999"});
+  });
+  var pid={};out.pins=[];
+  (Array.isArray(g.pins)?g.pins:[]).slice(0,200).forEach(function(p){
+    if(!p||typeof p!=="object")return;
+    var x=cNum(p.x,-1e7,1e7),y=cNum(p.y,-1e7,1e7);if(x===null||y===null)return;
+    var id=typeof p.id==="string"&&p.id&&!pid[p.id]?p.id.slice(0,40):newId();pid[id]=1;
+    out.pins.push({id:id,x:x,y:y,t:cStr(p.t,80)||"Метка",col:HEXC.test(p.col||"")?p.col:"#d4572a",k:cNum(p.k,MINZ,MAXZ)||1});
+  });
+  var c=g.cam&&typeof g.cam==="object"?g.cam:{};
+  out.cam={x:cNum(c.x,-1e8,1e8)||0,y:cNum(c.y,-1e8,1e8)||0,z:cNum(c.z,MINZ,MAXZ)||1};
+  if(typeof g.title==="string"&&g.title.trim())out.title=g.title.slice(0,60);
+  if(g.ls==="old"||g.ls==="new")out.ls=g.ls;
+  return out;
+}
 function applySchema(g){
   if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
+  g=cleanSchema(g);
   g.cam=g.cam||{x:60,y:60,z:1};delete g.code;delete g.shareKey;g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;g.nohint=G.nohint;
   if(connecting)endConnect();queue.length=0;
   for(var i in els)els[i].remove();
@@ -1769,6 +1837,7 @@ document.getElementById("imp").onclick=function(){
       try{
         var g=JSON.parse(ta.value);
         if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.every(function(n){return typeof n.id==="number"&&isFinite(n.x)&&isFinite(n.y)}))throw 0;
+        g=cleanSchema(g);
         g.cam=g.cam||{x:60,y:60,z:1};g.dev=G.dev;g.bg=G.bg;g.snap=G.snap;g.nohint=G.nohint;
         if(connecting)endConnect();
         for(var i in els)els[i].remove();for(var j in links){links[j].v.remove();links[j].h.remove();links[j].c0.remove();links[j].c1.remove();links[j].bp.remove();links[j].ar.remove();if(links[j].tx)links[j].tx.remove()}
