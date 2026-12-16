@@ -8,6 +8,7 @@ const MAX = 400000;             // максимальный размер схе�
 const AL = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 const { keyName, rename, findKey, INDEX } = require("./_codes");
+const { sameOrigin, safeEq } = require("./_guard");
 
 // ник берётся только из проверенной сессии, а не из того, что прислал браузер
 async function nickOf(token) {
@@ -74,6 +75,7 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "POST") {
+      if (!sameOrigin(req)) return res.status(403).json({ error: "Запрос с другого сайта отклонён" });
       const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
       // создание кодов и обновления ограничены, чтобы нельзя было забить базу
       const ip = ipOf(req), isNew = !plain(body.code);
@@ -90,6 +92,7 @@ module.exports = async (req, res) => {
       }
 
       let code = plain(body.code), key, dbKey;
+      if (code && code.length !== 8) return res.status(400).json({ error: "Неверный код" });
       const nick = await nickOf(body.token);
       if (code) {
         // обновление: нужен ключ создателя
@@ -97,7 +100,7 @@ module.exports = async (req, res) => {
         const old = dbKey && (await redis(["GET", dbKey]));
         if (!old) return res.status(404).json({ error: "Такого кода нет" });
         const o = JSON.parse(old);
-        if (!body.key || body.key !== o.key)
+        if (!body.key || !safeEq(body.key, o.key))
           return res.status(403).json({ error: "Обновить может только тот, кто создал код" });
         key = o.key;
         // анонимный код получает ник, когда автор обновляет его после входа
