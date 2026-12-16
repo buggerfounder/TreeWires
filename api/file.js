@@ -5,6 +5,7 @@
 // Срок жизни — 180 дней; каждое обновление кода продлевает срок файлов (см. _files.js).
 
 const crypto = require("crypto");
+const { sameOrigin } = require("./_guard");
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const { ID, TTL, CHUNK, MAXFILE } = require("./_files");
@@ -57,6 +58,7 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "POST") {
+      if (!sameOrigin(req)) return res.status(403).json({ error: "Запрос с другого сайта отклонён" });
       const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
 
       if (b.action === "init") {
