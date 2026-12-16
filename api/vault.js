@@ -5,6 +5,7 @@
 // ответ такой же, как на любой несуществующий запрос. Ключи в базе начинаются с "vlt:", админ-панель их не читает.
 
 const crypto = require("crypto");
+const { sameOrigin } = require("./_guard");
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const OWNER = String(process.env.VAULT_USER || "").trim().toLowerCase();
@@ -46,7 +47,7 @@ const idOk = (id) => typeof id === "string" && /^[a-f0-9]{16}$/.test(id);
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const none = () => res.status(404).json({ error: "Нет такого действия" });
-  if (req.method !== "POST" || !OWNER || !URL_ || !TOKEN) return none();
+  if (req.method !== "POST" || !OWNER || !URL_ || !TOKEN || !sameOrigin(req)) return none();
   try {
     const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
     const ip = req.headers["x-real-ip"] || String(req.headers["x-forwarded-for"] || "?").split(",")[0].trim();
