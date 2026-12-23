@@ -56,6 +56,7 @@ TreeWires — редактор деревьев и схем. Здесь опис
 ### Вид
 
 `focus({id,zoom})` показывает ветку, `fit()` вписывает всю схему, `select({ids})` выделяет, `openPanel({id})` открывает панель описания.
+`exportSvg({area,theme,background})` возвращает картинку схемы в формате SVG строкой (`area`: `all` или `view`; `theme`: `auto`, `light`, `dark`; `background`: `fill` или `none`).
 
 ### Пакет операций `batch`
 
