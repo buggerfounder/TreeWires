@@ -280,6 +280,13 @@ h1{cursor:text}
 [data-opt] .seg.thm{display:flex}
 [data-opt] .in{border-left:3px solid var(--c)}
 [data-opt] .nd.act .in,[data-opt] .nd.sel .in,[data-opt] .nd.src .in{outline:3px solid var(--c)}
+.mb.ex{width:min(560px,94vw);max-height:90vh;overflow:auto;box-sizing:border-box}
+.ex .fl{display:block;margin:12px 0 5px;color:var(--mut);font-size:12px}
+.ex .seg{margin-bottom:2px}
+.ex .prev{margin:14px 0 4px;text-align:center}
+.ex .prev img{max-width:100%;max-height:240px;border-radius:10px;border:1px solid var(--bd);background:repeating-conic-gradient(rgba(128,128,128,.25) 0 25%,transparent 0 50%) 0 0/16px 16px}
+.ex .note{margin:8px 0 12px;color:var(--mut);font-size:12px;word-break:break-word}
+.ex .mr .btn{min-height:40px}
 </style>
 </head>
 <body>
@@ -2387,6 +2394,236 @@ if(cb){
   document.getElementById("cfg").addEventListener("click",function(){cb.checked=on()});
 }
 try{console.info("TreeWires: интерфейс для ИИ — window.TreeWires.help()")}catch(e){}
+})();
+</script>
+<script id="export-img">
+/* ---------- экспорт картинкой: PNG и SVG (на телефоне через «Поделиться») ---------- */
+(function(){
+var FONT='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+var saved={};try{saved=JSON.parse(localStorage.getItem("tw-ex"))||{}}catch(e){}
+var opt={f:saved.f||"png",area:saved.area||"all",th:saved.th||"auto",bg:saved.bg||"fill",s:Number(saved.s)||0};
+var cur=null,curUrl="",mc=document.createElement("canvas").getContext("2d");
+var exportText=document.getElementById("exp").onclick;
+
+function xe(s){return String(s).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
+function tw(t,fs,bold){mc.font=(bold?"700 ":"400 ")+fs+"px "+FONT;return mc.measureText(t).width}
+/* перенос текста по ширине maxW, не больше maxLines строк, лишнее обрезается многоточием */
+function wrapT(text,maxW,fs,maxLines,bold){
+  var words=String(text).split(/\s+/).filter(Boolean),lines=[],cur="";
+  function push(l){lines.push(l)}
+  for(var i=0;i<words.length;i++){
+    var w=words[i];
+    while(tw(w,fs,bold)>maxW&&w.length>1){            // слишком длинное слово режем по буквам
+      var k=w.length;while(k>1&&tw(w.slice(0,k),fs,bold)>maxW)k--;
+      if(cur){push(cur);cur=""}
+      push(w.slice(0,k));w=w.slice(k);
+    }
+    var t=cur?cur+" "+w:w;
+    if(tw(t,fs,bold)<=maxW)cur=t;else{push(cur);cur=w}
+  }
+  if(cur)push(cur);
+  if(lines.length>maxLines){
+    lines=lines.slice(0,maxLines);var l=lines[maxLines-1];
+    while(l.length>1&&tw(l+"…",fs,bold)>maxW)l=l.slice(0,-1);
+    lines[maxLines-1]=l+"…";
+  }else if(lines.length&&lines.length===maxLines&&tw(lines[maxLines-1],fs,bold)>maxW){
+    var q=lines[maxLines-1];while(q.length>1&&tw(q+"…",fs,bold)>maxW)q=q.slice(0,-1);lines[maxLines-1]=q+"…";
+  }
+  return lines.length?lines:[""];
+}
+function rr(x,y,w,h,r){
+  var m=Math.min(w,h)/2,t=r[0],a=r[1],b=r[2],c=r[3];t=Math.min(t,m);a=Math.min(a,m);b=Math.min(b,m);c=Math.min(c,m);
+  return"M"+(x+t)+","+y+"H"+(x+w-a)+"A"+a+","+a+" 0 0 1 "+(x+w)+","+(y+a)+"V"+(y+h-b)+"A"+b+","+b+" 0 0 1 "+(x+w-b)+","+(y+h)+"H"+(x+c)+"A"+c+","+c+" 0 0 1 "+x+","+(y+h-c)+"V"+(y+t)+"A"+t+","+t+" 0 0 1 "+(x+t)+","+y+"Z";
+}
+/* дорисовывает маршруты линий, которые ещё считаются в фоне */
+function flush(){
+  while(queue.length){
+    var q=queue.shift(),L=q[0];
+    if(L.want!==q[5]||!L.v.parentNode||G.ls==="old")continue;
+    var m=ortho(q[1],q[2],q[4],DIRN[q[3]])||ortho(q[1],q[2],[],DIRN[q[3]]);
+    L.pts=q[6](m);L.sig=q[5];
+    var d=pathD(L.pts);L.v.setAttribute("d",d);L.h.setAttribute("d",d);
+    if(L.tx){var mp=polyMid(L.pts);L.tx.setAttribute("x",mp[0]);L.tx.setAttribute("y",mp[1]+4)}
+  }
+}
+/* собирает SVG из текущей схемы; o: area (all|view), th (auto|light|dark), bg (fill|none) */
+function buildSvg(o){
+  flush();
+  var D=depths(),vis=G.nodes.filter(function(n){return els[n.id]}),pins=G.pins||[];
+  if(!vis.length&&!pins.length)return null;
+  var cs=getComputedStyle(document.documentElement),b1=cs.getPropertyValue("--bg1").trim()||"#eef1fb",b2=cs.getPropertyValue("--bg2").trim()||b1;
+  var dark=o.th==="auto"?ink(b1)==="#fff":o.th==="dark";
+  var P=dark?{card:"#1e2240",bd:"#3b4172",tx:"#eef0ff",mu:"#9aa0c0",b1:"#0d1020",b2:"#1a1030"}:{card:"#ffffff",bd:"#cdd3e8",tx:"#1b1d2a",mu:"#6a6f87",b1:"#eef1fb",b2:"#f7eefb"};
+  if(o.th==="auto"){P.b1=b1;P.b2=b2}
+  var x0=1e12,y0=1e12,x1=-1e12,y1=-1e12;
+  vis.forEach(function(n){x0=Math.min(x0,n.x);y0=Math.min(y0,n.y-14);x1=Math.max(x1,n.x+nw(n));y1=Math.max(y1,n.y+nh(n))});
+  pins.forEach(function(p){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y-26);x1=Math.max(x1,p.x+tw(p.t||"Метка",12,true)+24);y1=Math.max(y1,p.y)});
+  var vb,pad=48;
+  if(o.area==="view"){var r=wrap.getBoundingClientRect(),c=G.cam;vb={x:-c.x/c.z,y:-c.y/c.z,w:r.width/c.z,h:r.height/c.z}}
+  else vb={x:x0-pad,y:y0-pad,w:x1-x0+2*pad,h:y1-y0+2*pad};
+  vb.w=Math.max(40,vb.w);vb.h=Math.max(40,vb.h);
+  var out=[],defs=[];
+  if(o.bg==="fill")defs.push('<linearGradient id="bgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+xe(P.b1)+'"/><stop offset="1" stop-color="'+xe(P.b2)+'"/></linearGradient>');
+  if(o.bg==="fill")out.push('<rect x="'+vb.x+'" y="'+vb.y+'" width="'+vb.w+'" height="'+vb.h+'" fill="url(#bgg)"/>');
+  // линии
+  var visId={};vis.forEach(function(n){visId[n.id]=1});
+  for(var key in links){
+    var L=links[key],ids=key.split("-");if(!visId[ids[0]]||!visId[ids[1]])continue;
+    var d=L.v.getAttribute("d"),col=L.v.getAttribute("stroke")||P.mu;if(!d)continue;
+    out.push('<path d="'+xe(d)+'" fill="none" stroke="'+xe(col)+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>');
+    var ar=L.ar.getAttribute("d");if(ar)out.push('<path d="'+xe(ar)+'" fill="'+xe(col)+'"/>');
+  }
+  // ветки
+  vis.forEach(function(n,i){
+    var w=nw(n),h=nh(n),x=n.x,y=n.y,col=nodeColor(n,D),done=!!n.done,acc=done?"#2ecc71":col;
+    var fs=Math.max(8,15*Math.min(w/W,(n.h||H)/H)),bold=!hasParent(n.id),circle=n.sh==="circle";
+    var cr=cornersOf(n),shape;
+    if(circle)shape='<ellipse cx="'+(x+w/2)+'" cy="'+(y+h/2)+'" rx="'+(w/2)+'" ry="'+(h/2)+'" fill="'+P.card+'" stroke="'+xe(acc)+'" stroke-width="2"/>';
+    else{
+      var pth=rr(x,y,w,h,cr);
+      defs.push('<clipPath id="c'+i+'"><path d="'+pth+'"/></clipPath>');
+      shape='<path d="'+pth+'" fill="'+P.card+'" stroke="'+P.bd+'" stroke-width="1"/><rect x="'+x+'" y="'+y+'" width="4" height="'+h+'" fill="'+xe(acc)+'" clip-path="url(#c'+i+')"/>';
+    }
+    out.push(shape);
+    // текст
+    var padL=(circle?fs*.9:fs*.95+2),padR=fs*(circle?.9:.45),maxW=Math.max(20,w-padL-padR);
+    var tall=(n.h||H)>=fs*4.6,tl=wrapT(n.t||"",maxW,fs,tall?4:1,bold);
+    var full=(n.d||"").replace(/\s+/g," ").trim(),sl=n.h?Math.floor((n.h-fs*1.4-14)/fs):dLines(n),cap=n.h?400:90,sub=[];
+    if(full&&sl>=1)sub=wrapT(full.slice(0,cap)+(full.length>cap?"…":""),maxW,fs*.8,sl,false);
+    var lt=fs*1.3,ls=fs*1.0,total=tl.length*lt+(sub.length?2+sub.length*ls:0),ty=y+(h-total)/2,center=circle||n.ac,tx=center?x+w/2:x+padL;
+    var anchor=center?' text-anchor="middle"':'';
+    tl.forEach(function(l,k){out.push('<text x="'+tx+'" y="'+(ty+k*lt+fs*.88)+'" font-size="'+fs+'"'+(bold?' font-weight="700"':'')+' fill="'+P.tx+'"'+anchor+(done?' opacity=".6" text-decoration="line-through"':'')+'>'+xe(l)+'</text>')});
+    sub.forEach(function(l,k){out.push('<text x="'+tx+'" y="'+(ty+tl.length*lt+2+k*ls+fs*.7)+'" font-size="'+(fs*.8)+'" fill="'+P.mu+'"'+anchor+'>'+xe(l)+'</text>')});
+    // тип сверху
+    var cat=n.ty&&(G.cats||[]).filter(function(c){return c.id===n.ty})[0];
+    if(cat){
+      var bs=fs*.72,bw=tw(cat.name,bs,true)+16,bh=bs*1.7,bx=x+fs*1.5,by=y-fs*.85;
+      out.push('<rect x="'+bx+'" y="'+by+'" width="'+bw+'" height="'+bh+'" rx="'+(bh/2)+'" fill="'+xe(cat.color)+'"/><text x="'+(bx+8)+'" y="'+(by+bh*.7)+'" font-size="'+bs+'" font-weight="700" fill="'+ink(cat.color)+'">'+xe(cat.name)+'</text>');
+    }
+    // галочка «сделано»
+    if(done){
+      var r2=fs*.75,cx=x+fs*.05,cy=y+fs*.05;
+      out.push('<circle cx="'+cx+'" cy="'+cy+'" r="'+r2+'" fill="#2ecc71"/><path d="M'+(cx-r2*.4)+','+cy+'L'+(cx-r2*.1)+','+(cy+r2*.32)+'L'+(cx+r2*.42)+','+(cy-r2*.3)+'" fill="none" stroke="#fff" stroke-width="'+(r2*.28)+'" stroke-linecap="round" stroke-linejoin="round"/>');
+    }
+  });
+  // подписи на линиях
+  for(var k2 in links){
+    var T=links[k2].tx,ii=k2.split("-");if(!T||!visId[ii[0]]||!visId[ii[1]])continue;
+    out.push('<text x="'+T.getAttribute("x")+'" y="'+T.getAttribute("y")+'" font-size="12" text-anchor="middle" fill="'+P.tx+'" stroke="'+P.b1+'" stroke-width="4" stroke-linejoin="round" paint-order="stroke">'+xe(T.textContent)+'</text>');
+  }
+  // метки
+  pins.forEach(function(p){
+    var col=/^#[0-9a-f]{6}$/i.test(p.col||"")?p.col:"#d4572a",t=p.t||"Метка",w=tw(t,12,true)+22;
+    out.push('<path d="'+rr(p.x,p.y-24,w,24,[12,12,12,0])+'" fill="'+col+'"/><text x="'+(p.x+11)+'" y="'+(p.y-8)+'" font-size="12" font-weight="700" fill="'+ink(col)+'">'+xe(t)+'</text><circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="'+P.tx+'"/>');
+  });
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+vb.w+'" height="'+vb.h+'" viewBox="'+vb.x+' '+vb.y+' '+vb.w+' '+vb.h+'" font-family=\''+FONT.replace(/"/g,"&quot;")+'\'>'+(defs.length?'<defs>'+defs.join("")+'</defs>':'')+out.join("")+'</svg>';
+  return{svg:svg,w:vb.w,h:vb.h};
+}
+/* PNG из SVG; на телефоне размер ограничен, чтобы не упереться в память браузера */
+function toPng(res,scale,cb,fail){
+  var maxPx=DEV==="mobile"?12e6:36e6,s=scale,note="";
+  if(res.w*res.h*s*s>maxPx){s=Math.sqrt(maxPx/(res.w*res.h));note="Размер уменьшен до "+(Math.round(s*100)/100)+"× из-за ограничений браузера. Для крупной схемы выберите «Что на экране»."}
+  if(s<0.08)return fail("Схема слишком большая для PNG. Выберите область «Что на экране» или формат SVG.");
+  var img=new Image(),url=URL.createObjectURL(new Blob([res.svg],{type:"image/svg+xml;charset=utf-8"}));
+  img.onload=function(){
+    try{
+      var c=document.createElement("canvas");c.width=Math.max(1,Math.round(res.w*s));c.height=Math.max(1,Math.round(res.h*s));
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      c.toBlob(function(b){b?cb(b,c.width,c.height,note):fail("Браузер не смог создать PNG. Попробуйте формат SVG или область поменьше.")},"image/png");
+    }catch(e){URL.revokeObjectURL(url);fail("Не удалось создать PNG: "+e.message)}
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);fail("Не удалось нарисовать схему. Попробуйте формат SVG.")};
+  img.src=url;
+}
+function fname(ext){
+  var t=(G.title||"treewires").replace(/[^\wа-яё -]+/gi,"").trim().replace(/\s+/g,"-").slice(0,40)||"treewires",d=new Date();
+  return t+"-"+d.getFullYear()+("0"+(d.getMonth()+1)).slice(-2)+("0"+d.getDate()).slice(-2)+"."+ext;
+}
+
+/* ---------- окно ---------- */
+var ex=document.createElement("div");ex.className="modal";
+ex.innerHTML='<div class="mb ex"><button type="button" class="mx" title="Закрыть" aria-label="Закрыть">×</button><h3>Экспорт</h3>'
+ +'<div class="fl">Формат</div><div class="seg" data-k="f"><button class="btn" data-v="png">PNG картинка</button><button class="btn" data-v="svg">SVG векторный</button><button class="btn" data-v="json">Текст (JSON)</button></div>'
+ +'<div class="img-opts"><div class="fl">Область</div><div class="seg" data-k="area"><button class="btn" data-v="all">Вся схема</button><button class="btn" data-v="view">Что на экране</button></div>'
+ +'<div class="fl">Оформление</div><div class="seg" data-k="th"><button class="btn" data-v="auto">Как сейчас</button><button class="btn" data-v="light">Светлое</button><button class="btn" data-v="dark">Тёмное</button></div>'
+ +'<div class="fl">Фон</div><div class="seg" data-k="bg"><button class="btn" data-v="fill">С фоном</button><button class="btn" data-v="none">Прозрачный</button></div>'
+ +'<div class="png-opts"><div class="fl">Размер PNG</div><div class="seg" data-k="s"><button class="btn" data-v="1">1×</button><button class="btn" data-v="2">2×</button><button class="btn" data-v="3">3×</button></div></div></div>'
+ +'<div class="prev" hidden><img alt="Предпросмотр"></div><p class="note"></p>'
+ +'<div class="mr"><button class="btn exm">Создать</button><button class="btn exs" hidden>Сохранить</button><button class="btn exc">Закрыть</button></div></div>';
+document.body.appendChild(ex);
+function q(s){return ex.querySelector(s)}
+function reset(){
+  cur=null;if(curUrl){URL.revokeObjectURL(curUrl);curUrl=""}
+  q(".prev").hidden=true;q(".prev img").removeAttribute("src");q(".exs").hidden=true;q(".note").textContent="";
+}
+function paint(){
+  var s=opt.s||(DEV==="mobile"?1:2);
+  ex.querySelectorAll(".seg").forEach(function(g){
+    var k=g.dataset.k,v=k==="s"?String(s):opt[k];
+    g.querySelectorAll(".btn").forEach(function(b){b.classList.toggle("on",b.dataset.v===v)});
+  });
+  q(".img-opts").style.display=opt.f==="json"?"none":"";
+  q(".png-opts").style.display=opt.f==="png"?"":"none";
+  q(".exm").textContent=opt.f==="json"?"Показать текст":"Создать";
+}
+ex.querySelectorAll(".seg .btn").forEach(function(b){b.onclick=function(){
+  var k=b.parentNode.dataset.k,v=b.dataset.v;
+  if(k==="s")opt.s=Number(v);else opt[k]=v;
+  try{localStorage.setItem("tw-ex",JSON.stringify(opt))}catch(e){}
+  reset();paint();
+}});
+function closeEx(){ex.classList.remove("on");reset()}
+q(".mx").onclick=closeEx;q(".exc").onclick=closeEx;
+ex.addEventListener("pointerdown",function(e){if(e.target===ex)closeEx()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&ex.classList.contains("on"))closeEx()});
+function download(){
+  var a=document.createElement("a");a.href=curUrl;a.download=cur.name;document.body.appendChild(a);a.click();a.remove();
+}
+function saveFile(){
+  if(!cur)return;
+  var f;try{f=new File([cur.blob],cur.name,{type:cur.blob.type})}catch(e){f=null}
+  // на телефоне «Поделиться» открывает системное меню: «Сохранить в Фото/Файлы», отправить в мессенджер и т. д.
+  if(DEV==="mobile"&&f&&navigator.canShare&&navigator.canShare({files:[f]})){
+    navigator.share({files:[f],title:cur.name}).catch(function(e){if(e&&e.name!=="AbortError")download()});
+  }else download();
+}
+q(".exs").onclick=saveFile;
+q(".exm").onclick=function(){
+  if(opt.f==="json"){closeEx();exportText();return}
+  var btn=q(".exm");btn.disabled=true;q(".note").textContent="Готовлю…";
+  setTimeout(function(){
+    function fail(m){btn.disabled=false;q(".note").textContent=m}
+    function show(blob,name,info){
+      cur={blob:blob,name:name};curUrl=URL.createObjectURL(blob);
+      var im=q(".prev img");im.src=curUrl;q(".prev").hidden=false;
+      var kb=Math.max(1,Math.round(blob.size/1024));
+      q(".note").textContent=name+" · "+(info?info+" · ":"")+(kb>1024?(kb/1024).toFixed(1)+" МБ":kb+" КБ")+(DEV==="mobile"?". Если файл не сохранился, нажмите и удерживайте картинку выше и выберите «Сохранить».":"");
+      q(".exs").textContent=DEV==="mobile"&&navigator.canShare?"Сохранить / Поделиться":"Скачать";
+      q(".exs").hidden=false;btn.disabled=false;
+    }
+    try{
+      var res=buildSvg(opt);
+      if(!res){fail("Схема пустая: сохранять нечего.");return}
+      if(opt.f==="svg"){show(new Blob([res.svg],{type:"image/svg+xml"}),fname("svg"),Math.round(res.w)+"×"+Math.round(res.h));return}
+      toPng(res,opt.s||(DEV==="mobile"?1:2),function(b,w,h,note){show(b,fname("png"),w+"×"+h+(note?". "+note:""))},fail);
+    }catch(e){fail("Не удалось создать файл: "+e.message)}
+  },30);
+};
+document.getElementById("exp").onclick=function(){hideMenu();reset();btnReset();paint();ex.classList.add("on")};
+function btnReset(){q(".exm").disabled=false}
+
+/* для ИИ-агентов: SVG схемы строкой */
+if(window.TreeWires){
+  window.TreeWires.exportSvg=function(a){
+    try{
+      if(!window.TreeWires.enabled())return{ok:false,error:"доступ для ИИ-агентов выключен в настройках сайта"};
+      if(typeof VAULT!=="undefined"&&VAULT)return{ok:false,error:"открыт закрытый холст: доступ для ИИ-агентов отключён"};
+      a=a||{};var r=buildSvg({area:a.area==="view"?"view":"all",th:a.theme||"auto",bg:a.background==="none"?"none":"fill"});
+      return r?{ok:true,svg:r.svg,width:Math.round(r.w),height:Math.round(r.h)}:{ok:false,error:"схема пустая"};
+    }catch(e){return{ok:false,error:String(e&&e.message||e)}}
+  };
+}
+paint();
 })();
 </script>
 </body>
