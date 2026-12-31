@@ -414,6 +414,52 @@ function addChild(p){
   var ks=kidsOf(p.id).map(byId),y=ks.length?Math.max.apply(null,ks.map(function(k){return k.y}))+H+GY:p.y;
   addNode(p.x+nw(p)+GX,y,p);
 }
+/* копия одной ветки: все настройки, без связей и положения */
+var clip=null;
+function copyNode(n){
+  var d={};["t","d","done","ac","sh","ty","w","h"].forEach(function(k){if(n[k]!==undefined)d[k]=n[k]});
+  var cat=n.ty&&(G.cats||[]).filter(function(c){return c.id===n.ty})[0],c=clip={d:d,cat:cat?{id:cat.id,name:cat.name,color:cat.color}:null,a:[],v:!!VAULT};
+  /* файлы читаются сразу, чтобы вставка работала и после удаления оригинала */
+  (n.a||[]).forEach(function(a){
+    var it={a:Object.assign({},a),blob:null};c.a.push(it);
+    if(a.k==="f")it.blob=fget(a.id).catch(function(){return null});
+  });
+  say("Ветка скопирована",1600);
+}
+/* скопированное в закрытом холсте не переносится в обычный, и наоборот */
+function canPaste(){return!!clip&&clip.v===!!VAULT}
+async function pasteNode(x,y){
+  if(!canPaste())return;
+  var c=clip,g=G,files=[],lost=0;
+  for(var i=0;i<c.a.length;i++){
+    var it=c.a[i],a=Object.assign({},it.a);
+    if(a.k==="f"){
+      var b=await it.blob;a.id=newId();
+      if(b){try{await fput(a.id,b)}catch(e){b=null}}
+      if(!b&&!a.r&&!a.b){lost++;continue}
+    }else a.id=newId();
+    files.push(a);
+  }
+  if(g!==G)return;
+  var n=Object.assign({},c.d,{id:++uid,x:x,y:y,o:false});
+  if(c.cat){
+    if(!G.cats)G.cats=[];
+    var have=G.cats.filter(function(k){return k.id===c.cat.id})[0]||G.cats.filter(function(k){return k.name===c.cat.name})[0];
+    if(!have){have=Object.assign({},c.cat);G.cats.push(have)}
+    n.ty=have.id;
+  }
+  if(files.length)n.a=files;
+  while(G.nodes.some(function(m){return Math.abs(m.x-n.x)<nw(m)&&Math.abs(m.y-n.y)<nh(m)+6}))n.y+=H+GY;
+  G.nodes.push(n);save();reveal(n);render(n.id);
+  if(lost)say("Вставлено без файлов: "+lost+" (их нет на этом устройстве)",3500);
+}
+/* для клавиши: выделенная ветка, иначе под курсором, иначе отмеченная касанием */
+function copyTarget(){
+  var ids=selIds();if(ids.length===1)return byId(ids[0]);
+  if(hov&&byId(hov.id)===hov)return hov;
+  for(var k in els)if(els[k].classList.contains("act"))return byId(+k);
+  return null;
+}
 function removeNode(n){
   var el=els[n.id];if(el)el.classList.add("leave");
   setTimeout(function(){
@@ -1341,6 +1387,7 @@ function groupItems(){
 }
 function canvasMenu(e){
   var p=stagePt(e),it=[{i:"＋",l:"Новый узел",f:function(){addNode(p.x-W/2,p.y-H/2,null)}},{i:"📍",l:"Новая метка",f:function(){addPin(p.x,p.y)}}];
+  if(canPaste())it.push({i:"📋",l:"Вставить ветку",f:function(){pasteNode(p.x-W/2,p.y-H/2)}});
   if(DEV==="mobile"&&G.nodes.length)it.push({i:"▣",l:"Выделить все ветки",f:function(){sel={};G.nodes.forEach(function(n){if(els[n.id])sel[n.id]=1});render()}});
   if(selIds().length){it.push("-");groupItems().forEach(function(x){it.push(x)})}
   showMenu(e,it);
@@ -1446,7 +1493,8 @@ function mkEl(n){
       {i:"⬭",l:"Форма…",f:function(){shapeMenu(e,[n])}},
       {i:"★",l:n.root?"Главная ветка (корень)":"Сделать главной (корнем)",f:function(){makeRoot(n)}},
       {i:"📝",l:"Описание и файлы…",f:function(){openDetails(n)}},
-      {i:"✎",l:"Переименовать",f:edit}
+      {i:"✎",l:"Переименовать",f:edit},
+      {i:"⧉",l:"Копировать",f:function(){copyNode(n)}}
     ];
     if(n.w||n.h)it.push({i:"⤢",l:"Размер по умолчанию",f:function(){delete n.w;delete n.h;save();render()}});
     if(kidsOf(n.id).length)it.push({i:n.o?"▸":"▾",l:n.o?"Развернуть":"Свернуть",f:function(){n.o=!n.o;save();render()}});
@@ -1906,6 +1954,10 @@ var ACT=[
 {g:"Поле",id:"keyZoomIn",l:"Приблизить",d:"Equal",al:["NumpadAdd","Shift+Equal"],rep:1,f:function(){click_("zin")}},
 {g:"Поле",id:"keyZoomOut",l:"Отдалить",d:"Minus",al:["NumpadSubtract"],rep:1,f:function(){click_("zout")}},
 {g:"Поле",id:"keyZoom1",l:"Масштаб 100%",d:"Digit0",al:["Numpad0"],f:function(){click_("zl")}},
+{g:"Копирование",id:"keyCopy",l:"Копировать ветку",d:"Ctrl+KeyC",f:function(){
+  if(String(getSelection()))return false;
+  var n=copyTarget();if(!n){if(selIds().length>1)say("Копируется только одна ветка",2200);return false}copyNode(n)}},
+{g:"Копирование",id:"keyPaste",l:"Вставить ветку у курсора",d:"Ctrl+KeyV",f:function(){if(!canPaste())return false;var p=curPt();pasteNode(p.x-W/2,p.y-H/2)}},
 {g:"Выделение",id:"keySelAll",l:"Выделить все ветки",d:"Ctrl+KeyA",f:function(){sel={};G.nodes.forEach(function(n){if(els[n.id])sel[n.id]=1});render()}},
 {g:"Выделение",id:"keySelMode",l:"Режим выделения рамкой",d:"KeyS",f:function(){click_("sm")}},
 {g:"Выделение",id:"keyDel",l:"Удалить выделенное",d:"Delete",al:["Backspace"],f:function(){if(!selIds().length)return false;delSel()}},
